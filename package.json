@@ -1,0 +1,11 @@
+{
+  "name": "confaz-arrecadacao-dashboard",
+  "version": "4.0.0",
+  "description": "Painel de Arrecadação Estadual CONFAZ — Brasil",
+  "scripts": {
+    "dev": "npx serve public -p 3000",
+    "build": "echo 'Static — no build needed'",
+    "start": "npx serve public -p 3000"
+  },
+  "devDependencies": { "serve": "^14.2.0" }
+}
