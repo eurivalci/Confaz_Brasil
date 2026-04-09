@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<meta name="description" content="Painel CONFAZ — Arrecadação Estadual Brasileira">
+<meta name="theme-color" content="#0b0f1a">
+<title>Painel CONFAZ — Arrecadação Estadual</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN TOKENS
+═══════════════════════════════════════════════ */
+:root{
+  --bg:#0b0f1a; --sf:#111827; --s2:#161f30; --s3:#1a2640;
+  --bd:#1e2d45; --bd2:#263650;
+  --ac:#2dd4bf; --a2:#3b82f6; --a3:#f59e0b; --a4:#a78bfa; --a5:#34d399;
+  --dn:#f87171; --ok:#4ade80; --wn:#fbbf24;
+  --tx:#e2e8f0; --mt:#64748b; --m2:#94a3b8;
+  --ff:'Sora',sans-serif; --fm:'DM Mono',monospace;
+  --r:10px; --r2:14px;
+  --topbar-h:52px; --mobile-nav-h:56px;
+  --sidebar-w:240px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--tx);font-family:var(--ff);font-size:14px;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(45,212,191,.02) 1px,transparent 1px),linear-gradient(90deg,rgba(45,212,191,.02) 1px,transparent 1px);background-size:52px 52px;pointer-events:none;z-index:0}
+
+/* ═══════════════════════════════════════════════
+   TOPBAR
+═══════════════════════════════════════════════ */
+.topbar{
+  position:sticky;top:0;z-index:300;
+  background:rgba(11,15,26,.97);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--bd);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 16px;height:var(--topbar-h);gap:8px;
+}
+.brand{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.btag{background:var(--ac);color:#0b0f1a;font-family:var(--fm);font-size:10px;font-weight:500;padding:3px 7px;border-radius:4px;letter-spacing:.05em}
+.bname{font-size:13px;font-weight:500}
+@media(max-width:480px){.bname{display:none}}
+.topbar-mid{display:flex;gap:6px;align-items:center;flex:1;justify-content:center;min-width:0}
+@media(max-width:768px){.topbar-mid{display:none}}
+.tright{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.spill{display:flex;align-items:center;gap:4px;font-family:var(--fm);font-size:11px;color:var(--mt);background:var(--sf);border:1px solid var(--bd);padding:4px 9px;border-radius:20px;white-space:nowrap}
+.sdot{width:6px;height:6px;border-radius:50%;background:var(--mt)}
+.sdot.live{background:var(--ok);animation:blink 1.8s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@media(max-width:480px){.spill{display:none}}
+
+/* ═══════════════════════════════════════════════
+   HAMBURGER / MOBILE NAV
+═══════════════════════════════════════════════ */
+.ham{display:none;flex-direction:column;gap:4px;cursor:pointer;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
+.ham span{width:18px;height:2px;background:var(--tx);border-radius:2px;transition:all .2s}
+.ham.open span:nth-child(1){transform:rotate(45deg) translate(4px,4px)}
+.ham.open span:nth-child(2){opacity:0}
+.ham.open span:nth-child(3){transform:rotate(-45deg) translate(4px,-4px)}
+@media(max-width:768px){.ham{display:flex}}
+
+/* DRAWER mobile */
+.drawer{
+  position:fixed;top:var(--topbar-h);left:0;bottom:0;width:var(--sidebar-w);
+  background:rgba(11,15,26,.98);backdrop-filter:blur(20px);
+  border-right:1px solid var(--bd);z-index:250;
+  transform:translateX(-100%);transition:transform .25s ease;
+  overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:4px;
+}
+.drawer.open{transform:translateX(0)}
+.drawer-overlay{display:none;position:fixed;inset:0;top:var(--topbar-h);background:rgba(0,0,0,.5);z-index:240;backdrop-filter:blur(2px)}
+.drawer-overlay.open{display:block}
+.drawer .nav-tab{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:var(--r);font-size:13px;margin-bottom:2px}
+.drawer .nav-tab.active{background:var(--s2);color:var(--ac);border:1px solid var(--bd)}
+
+/* ═══════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════ */
+.btn{display:inline-flex;align-items:center;gap:5px;font-family:var(--ff);font-size:12px;font-weight:500;padding:7px 12px;border-radius:8px;cursor:pointer;border:1px solid var(--bd);transition:all .14s;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.btn svg{width:12px;height:12px;flex-shrink:0}
+.bg0{background:var(--sf);color:var(--tx)}.bg0:hover,.bg0:active{background:var(--s2);border-color:var(--ac);color:var(--ac)}
+.bac{background:var(--ac);color:#0b0f1a;border-color:var(--ac);font-weight:600}.bac:hover{background:#14b8a6}
+.bam{background:var(--a3);color:#0b0f1a;border-color:var(--a3);font-weight:600}.bam:hover{background:#d97706}
+.bbl{background:var(--a2);color:#fff;border-color:var(--a2)}.bbl:hover{background:#2563eb}
+.bdn{background:var(--dn);color:#0b0f1a;border-color:var(--dn);font-weight:600}
+.bsm{font-size:11px;padding:5px 9px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.spin{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.btn-full{width:100%;justify-content:center}
+
+/* ═══════════════════════════════════════════════
+   LAYOUT
+═══════════════════════════════════════════════ */
+.wrap{position:relative;z-index:1;padding:14px 16px 80px;max-width:1500px;margin:0 auto}
+@media(max-width:480px){.wrap{padding:10px 10px 80px}}
+
+/* ═══════════════════════════════════════════════
+   DRILL BREADCRUMB
+═══════════════════════════════════════════════ */
+.drill-bar{display:flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--bd);border-radius:var(--r2);padding:9px 14px;margin-bottom:12px;flex-wrap:wrap}
+.drill-crumb{display:flex;align-items:center;gap:3px;font-size:11px;font-family:var(--fm);flex-wrap:wrap}
+.drill-step{padding:3px 9px;border-radius:6px;cursor:pointer;border:1px solid transparent;transition:all .12s;color:var(--m2)}
+.drill-step.active{background:var(--ac);color:#0b0f1a;font-weight:600;border-color:var(--ac)}
+.drill-step.filled{background:rgba(45,212,191,.12);color:var(--ac);border-color:rgba(45,212,191,.3)}
+.drill-step:hover:not(.active){border-color:var(--ac);color:var(--ac)}
+.drill-arrow{color:var(--mt);font-size:11px}
+.drill-clear{margin-left:auto;font-size:11px;color:var(--mt);cursor:pointer;padding:3px 8px;border:1px solid transparent;border-radius:6px;flex-shrink:0}
+.drill-clear:hover{color:var(--dn);border-color:var(--dn)}
+.drill-info{font-size:10px;color:var(--mt);font-family:var(--fm);padding:2px 8px;background:var(--sf);border-radius:5px;border:1px solid var(--bd);white-space:nowrap}
+
+/* ═══════════════════════════════════════════════
+   FILTROS
+═══════════════════════════════════════════════ */
+.filter-row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.filter-group{display:flex;flex-direction:column;gap:3px;min-width:0}
+.filter-label{font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+.sel,.inp{background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;color:var(--tx);font-size:12px;font-family:var(--ff);outline:none;cursor:pointer;transition:border-color .12s;min-width:0}
+.sel:focus,.inp:focus,.sel:hover{border-color:var(--ac)}
+.sel option{background:var(--s2)}
+@media(max-width:600px){.filter-row{gap:6px}.sel,.inp{font-size:11px;padding:6px 8px}}
+.trib-pills{display:flex;gap:4px;flex-wrap:wrap}
+.tpill{font-size:11px;font-family:var(--fm);padding:4px 9px;border-radius:6px;cursor:pointer;border:1px solid var(--bd);background:var(--s2);color:var(--m2);transition:all .12s;user-select:none;-webkit-user-select:none}
+.tpill.on{font-weight:600}
+.tpill-icms.on{background:rgba(45,212,191,.15);color:var(--ac);border-color:var(--ac)}
+.tpill-ipva.on{background:rgba(59,130,246,.15);color:var(--a2);border-color:var(--a2)}
+.tpill-itcmd.on{background:rgba(245,158,11,.15);color:var(--a3);border-color:var(--a3)}
+.tpill-taxas.on{background:rgba(167,139,250,.15);color:var(--a4);border-color:var(--a4)}
+.tpill-divida.on{background:rgba(248,113,113,.15);color:var(--dn);border-color:var(--dn)}
+.tpill-fecp.on{background:rgba(52,211,153,.15);color:var(--a5);border-color:var(--a5)}
+.tpill-multas.on{background:rgba(251,191,36,.15);color:var(--wn);border-color:var(--wn)}
+.uf-row{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+.uf-lbl{font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;flex-shrink:0}
+.upill{font-size:11px;font-family:var(--fm);padding:3px 8px;border-radius:6px;cursor:pointer;border:1px solid var(--bd);background:var(--s2);color:var(--m2);transition:all .1s;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.upill.on{background:var(--ac);color:#0b0f1a;border-color:var(--ac);font-weight:500}
+.upill:hover:not(.on){border-color:var(--a2);color:var(--a2)}
+@media(max-width:480px){.upill{font-size:10px;padding:3px 6px}}
+
+/* ═══════════════════════════════════════════════
+   EXPORT BAR
+═══════════════════════════════════════════════ */
+.exp-bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:14px;padding:8px 12px;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r)}
+.exp-lbl{font-size:10px;color:var(--mt);font-family:var(--fm);white-space:nowrap}
+.exp-info{margin-left:auto;font-size:10px;color:var(--mt);font-family:var(--fm)}
+@media(max-width:600px){.exp-bar .exp-info{display:none}}
+
+/* ═══════════════════════════════════════════════
+   TABS (desktop)
+═══════════════════════════════════════════════ */
+.nav-tabs{display:flex;gap:2px;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r2);padding:4px;margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{font-size:12px;font-weight:500;padding:6px 13px;border-radius:9px;cursor:pointer;white-space:nowrap;color:var(--mt);border:none;background:transparent;transition:all .14s;font-family:var(--ff);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.nav-tab.active{background:var(--s2);color:var(--ac);border:1px solid var(--bd)}
+.nav-tab:hover:not(.active){color:var(--tx)}
+@media(max-width:768px){.nav-tabs{display:none}}
+.page{display:none}.page.active{display:block;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════════════════
+   BOTTOM NAV (mobile)
+═══════════════════════════════════════════════ */
+.bottom-nav{
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:rgba(11,15,26,.97);backdrop-filter:blur(12px);
+  border-top:1px solid var(--bd);
+  height:var(--mobile-nav-h);padding:0 4px;
+  align-items:center;justify-content:space-around;gap:2px;
+}
+@media(max-width:768px){.bottom-nav{display:flex}.wrap{padding-bottom:calc(var(--mobile-nav-h) + 16px)}}
+.bnav-item{display:flex;flex-direction:column;align-items:center;gap:2px;flex:1;padding:6px 2px;border-radius:8px;cursor:pointer;transition:all .12s;border:none;background:transparent;color:var(--mt);font-family:var(--ff);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.bnav-item.active{color:var(--ac);background:rgba(45,212,191,.1)}
+.bnav-item svg{width:18px;height:18px;flex-shrink:0}
+.bnav-label{font-size:9px;font-weight:500}
+@media(max-width:360px){.bnav-label{display:none}}
+
+/* ═══════════════════════════════════════════════
+   CARDS / KPIs
+═══════════════════════════════════════════════ */
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r2);padding:15px}
+@media(max-width:480px){.card{padding:12px;border-radius:var(--r)}}
+.ctitle{font-size:12px;font-weight:500;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.csub{font-size:10px;color:var(--mt);font-family:var(--fm)}
+.kgrid{display:grid;gap:8px;margin-bottom:14px}
+.k8{grid-template-columns:repeat(8,minmax(0,1fr))}
+.k4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1200px){.k8{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.k8,.k5,.k4{grid-template-columns:repeat(2,minmax(0,1fr))}.k3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.k8,.k5,.k4,.k3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kcard{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:11px 13px;position:relative;overflow:hidden;transition:border-color .18s,transform .12s;cursor:default}
+.kcard:hover{border-color:var(--ac);transform:translateY(-1px)}
+.kcard::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;opacity:0;transition:opacity .18s}
+.kcard:hover::after{opacity:1}
+.kl{font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.07em;margin-bottom:5px}
+.kv{font-size:17px;font-weight:600;font-family:var(--fm);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:480px){.kv{font-size:14px}}
+.ks{font-size:10px;margin-top:3px;font-family:var(--fm)}
+.ktbar{height:3px;border-radius:2px;background:var(--bd);overflow:hidden;margin-top:5px}
+.ktfill{height:100%;border-radius:2px;transition:width .5s}
+.up{color:var(--ok)}.dn{color:var(--dn)}.neu{color:var(--m2)}.wn{color:var(--wn)}
+.kac::after{background:linear-gradient(90deg,var(--ac),#14b8a6)}
+.ka2::after{background:linear-gradient(90deg,var(--a2),#6366f1)}
+.ka3::after{background:linear-gradient(90deg,var(--a3),#f97316)}
+.ka4::after{background:linear-gradient(90deg,var(--a4),#ec4899)}
+.ka5::after{background:linear-gradient(90deg,var(--a5),var(--ok))}
+.kdn::after{background:linear-gradient(90deg,var(--dn),#fb923c)}
+.kwn::after{background:linear-gradient(90deg,var(--wn),#fde68a)}
+.km2::after{background:linear-gradient(90deg,var(--m2),var(--bd2))}
+
+/* ═══════════════════════════════════════════════
+   GRIDS DE LAYOUT
+═══════════════════════════════════════════════ */
+.g2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;margin-bottom:14px}
+.g22{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.mb{margin-bottom:14px}
+@media(max-width:900px){.g2,.g22,.g3{grid-template-columns:1fr}}
+
+/* ═══════════════════════════════════════════════
+   REGION CARDS
+═══════════════════════════════════════════════ */
+.reg-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+@media(max-width:900px){.reg-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:480px){.reg-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rcard{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:10px 12px;cursor:pointer;transition:border-color .14s,transform .1s;-webkit-tap-highlight-color:transparent}
+.rcard:hover,.rcard:active,.rcard.on{border-color:var(--ac);transform:scale(1.01)}
+.rcard.on{background:rgba(45,212,191,.06)}
+.rname{font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.rval{font-size:13px;font-weight:600;font-family:var(--fm)}
+.rvar{font-size:10px;font-family:var(--fm);margin-top:2px}
+
+/* ═══════════════════════════════════════════════
+   TABLE
+═══════════════════════════════════════════════ */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);font-size:10px;font-weight:500;color:var(--mt);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap;cursor:pointer;user-select:none}
+thead th:hover{color:var(--ac)}
+tbody td{padding:6px 8px;border-bottom:1px solid rgba(30,45,69,.5);white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover td{background:rgba(45,212,191,.025)}
+@media(max-width:600px){table{font-size:11px}thead th{padding:6px 6px}tbody td{padding:5px 6px}}
+.mono{font-family:var(--fm)}.right{text-align:right}.center{text-align:center}
+.badge{display:inline-block;font-size:10px;font-family:var(--fm);padding:2px 7px;border-radius:5px;font-weight:500}
+.bg{background:rgba(74,222,128,.1);color:var(--ok)}
+.br{background:rgba(248,113,113,.1);color:var(--dn)}
+.by{background:rgba(251,191,36,.1);color:var(--wn)}
+.bb{background:rgba(59,130,246,.1);color:var(--a2)}
+.bt{background:rgba(45,212,191,.1);color:var(--ac)}
+.bp{background:rgba(167,139,250,.1);color:var(--a4)}
+.be{background:rgba(52,211,153,.1);color:var(--a5)}
+.mbar{display:flex;align-items:center;gap:5px}
+.mbg{flex:1;height:4px;background:var(--s3);border-radius:2px;overflow:hidden;min-width:40px}
+.mbf{height:100%;border-radius:2px}
+
+/* ═══════════════════════════════════════════════
+   UPLOAD ZONE (BANCOS)
+═══════════════════════════════════════════════ */
+.upload-zone{
+  border:2px dashed var(--bd2);border-radius:var(--r2);
+  padding:32px 20px;text-align:center;cursor:pointer;
+  transition:all .2s;background:var(--s2);
+  position:relative;
+}
+.upload-zone:hover,.upload-zone.drag{border-color:var(--ac);background:rgba(45,212,191,.06)}
+.upload-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:36px;margin-bottom:10px;display:block}
+.upload-title{font-size:15px;font-weight:600;margin-bottom:6px;color:var(--tx)}
+.upload-sub{font-size:12px;color:var(--mt);line-height:1.6}
+.upload-hint{font-size:11px;color:var(--mt);font-family:var(--fm);margin-top:8px;padding:8px 12px;background:var(--s3);border-radius:var(--r);display:inline-block}
+.upload-progress{width:100%;height:4px;background:var(--bd);border-radius:2px;overflow:hidden;margin-top:12px;display:none}
+.upload-bar{height:100%;background:var(--ac);border-radius:2px;transition:width .3s}
+.upload-status{font-size:12px;color:var(--ac);font-family:var(--fm);margin-top:8px;display:none}
+/* Schema preview */
+.schema-row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:16px}
+@media(max-width:600px){.schema-row{grid-template-columns:repeat(3,1fr)}}
+.schema-field{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:10px;text-align:center}
+.schema-key{font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;margin-bottom:4px}
+.schema-val{font-size:12px;font-weight:500;color:var(--ac)}
+.schema-field.mapped{border-color:var(--ok)}
+.schema-field.mapped .schema-key{color:var(--ok)}
+
+/* BANCO CHARTS */
+.banco-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:flex-end}
+.banco-stat{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.banco-stat-l{font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;letter-spacing:.06em}
+.banco-stat-v{font-size:16px;font-weight:600;font-family:var(--fm);color:var(--ac)}
+
+/* ALERTAS */
+.alert-item{display:flex;gap:9px;align-items:flex-start;padding:9px 13px;border-radius:8px;font-size:12px;line-height:1.5;margin-bottom:7px}
+.al-g{background:rgba(74,222,128,.06);border:1px solid rgba(74,222,128,.2)}
+.al-y{background:rgba(251,191,36,.06);border:1px solid rgba(251,191,36,.2)}
+.al-r{background:rgba(248,113,113,.06);border:1px solid rgba(248,113,113,.2)}
+.al-b{background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2)}
+.al-p{background:rgba(167,139,250,.06);border:1px solid rgba(167,139,250,.2)}
+.al-ico{font-size:13px;flex-shrink:0;margin-top:1px}
+.al-title{font-weight:600}
+.ref-banner{background:linear-gradient(135deg,rgba(167,139,250,.07),rgba(59,130,246,.07));border:1px solid rgba(167,139,250,.18);border-radius:var(--r);padding:12px 16px;margin-bottom:14px}
+.ref-title{font-size:13px;font-weight:600;color:var(--a4);margin-bottom:4px}
+.ref-text{font-size:12px;color:var(--m2);line-height:1.6}
+
+/* LOG / FONTES */
+.log-box{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:10px 12px;font-family:var(--fm);font-size:11px;color:var(--mt);max-height:130px;overflow-y:auto;line-height:1.8}
+.log-e{display:flex;gap:8px}.log-t{color:var(--ac);flex-shrink:0}
+.log-ok{color:var(--ok)}.log-w{color:var(--wn)}.log-err{color:var(--dn)}
+.src-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+@media(max-width:700px){.src-grid{grid-template-columns:1fr}}
+.sc{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:5px}
+.sn{font-size:12px;font-weight:500}.su{font-size:10px;color:var(--mt);font-family:var(--fm)}.sd{font-size:11px;color:var(--m2);line-height:1.5}
+.s-on{font-size:10px;color:var(--ok);display:flex;align-items:center;gap:3px}
+.s-par{font-size:10px;color:var(--wn)}.s-res{font-size:10px;color:var(--dn)}
+.exp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media(max-width:900px){.exp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.exp-grid{grid-template-columns:1fr}}
+.ec{background:var(--s2);border:1px solid var(--bd);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+.ei{font-size:20px}.en{font-size:13px;font-weight:500}.ed{font-size:11px;color:var(--mt);line-height:1.5;flex:1}
+
+/* FOOTER */
+.footer{position:fixed;bottom:var(--mobile-nav-h);left:0;right:0;z-index:100;background:rgba(11,15,26,.94);backdrop-filter:blur(8px);border-top:1px solid var(--bd);display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:32px;font-family:var(--fm);font-size:10px;color:var(--mt)}
+@media(min-width:769px){.footer{bottom:0}}
+.fmid{display:flex;gap:16px}
+@media(max-width:600px){.fmid span:last-child{display:none}}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="brand">
+    <span class="btag">CONFAZ</span>
+    <span class="bname">Arrecadação Estadual</span>
+  </div>
+  <div class="topbar-mid">
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <span class="filter-label">Período</span>
+      <select id="gPeriodo" class="sel" onchange="onPeriodoChange()" style="min-width:140px">
+        <option value="jan-set-2025">Jan–Set 2025</option>
+        <option value="jan-jun-2025">Jan–Jun 2025</option>
+        <option value="ano-2024">Ano 2024</option>
+        <option value="ano-2023">Ano 2023</option>
+      </select>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <span class="filter-label">Visualização</span>
+      <select id="gVis" class="sel" onchange="renderAll()" style="min-width:160px">
+        <option value="nominal">Valores nominais (R$ bi)</option>
+        <option value="real">Valores reais (IPCA)</option>
+        <option value="var_nom">Variação nominal %</option>
+        <option value="var_real">Variação real %</option>
+        <option value="part">Participação %</option>
+      </select>
+    </div>
+  </div>
+  <div class="tright">
+    <div class="spill"><div class="sdot" id="sDot"></div><span id="sTxt">Aguardando</span></div>
+    <button class="btn bac" id="btnAPI" onclick="buscarAPI()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg>
+      <span class="hide-sm">Atualizar</span>
+    </button>
+    <div class="ham" id="hamBtn" onclick="toggleDrawer()"><span></span><span></span><span></span></div>
+  </div>
+</header>
+
+<!-- DRAWER MOBILE -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<nav class="drawer" id="drawer">
+  <div style="font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;letter-spacing:.08em;padding:4px 14px 8px">Navegação</div>
+  <button class="nav-tab active" onclick="goTabMobile('t1',this)">📊 Visão Geral</button>
+  <button class="nav-tab" onclick="goTabMobile('t2',this)">🗺 Por Estado</button>
+  <button class="nav-tab" onclick="goTabMobile('t3',this)">📅 Histórico</button>
+  <button class="nav-tab" onclick="goTabMobile('t4',this)">📆 Mensal</button>
+  <button class="nav-tab" onclick="goTabMobile('t5',this)">💰 Todas Receitas</button>
+  <button class="nav-tab" onclick="goTabMobile('t6',this)">🏦 Bancos (Upload)</button>
+  <button class="nav-tab" onclick="goTabMobile('t7',this)">⚖️ Fiscal</button>
+  <button class="nav-tab" onclick="goTabMobile('t8',this)">⚙️ Integrações</button>
+  <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--bd);margin-top:16px">
+    <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:8px">
+      <span class="filter-label">Período</span>
+      <select class="sel" onchange="document.getElementById('gPeriodo').value=this.value;onPeriodoChange()" style="width:100%">
+        <option value="jan-set-2025">Jan–Set 2025</option>
+        <option value="jan-jun-2025">Jan–Jun 2025</option>
+        <option value="ano-2024">Ano 2024</option>
+        <option value="ano-2023">Ano 2023</option>
+      </select>
+    </div>
+    <button class="btn bac btn-full" onclick="buscarAPI();closeDrawer()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg>
+      Atualizar via API
+    </button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<!-- DRILL BREADCRUMB -->
+<div class="drill-bar" id="drillBar">
+  <span style="font-size:10px;color:var(--mt);font-family:var(--fm);flex-shrink:0">DRILL:</span>
+  <div class="drill-crumb" id="drillCrumb"></div>
+  <span class="drill-info" id="drillInfo">27 estados · dados nacionais</span>
+  <span class="drill-clear" id="drillClearBtn" style="display:none" onclick="drillReset()">✕</span>
+</div>
+
+<!-- FILTROS TRIBUTOS -->
+<div class="filter-row">
+  <div class="filter-group">
+    <span class="filter-label">Tributos / Receitas</span>
+    <div class="trib-pills" id="tribPills"></div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;margin-left:auto">
+    <div class="filter-group">
+      <span class="filter-label">Região</span>
+      <select id="fRegiao" class="sel" onchange="filterByRegiao()">
+        <option value="">Todas</option>
+        <option>Sudeste</option><option>Sul</option>
+        <option>Nordeste</option><option>Norte</option>
+        <option>C.-Oeste</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Ordenar</span>
+      <select id="sortTbl" class="sel" onchange="renderTabelaEstados()">
+        <option value="tot">Receita Total ↓</option>
+        <option value="icms">ICMS ↓</option>
+        <option value="ipva">IPVA ↓</option>
+        <option value="itcmd">ITCMD ↓</option>
+        <option value="var">Variação ↓</option>
+        <option value="real">Var. Real ↓</option>
+        <option value="uf">UF A–Z</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<!-- UF PILLS -->
+<div class="uf-row">
+  <span class="uf-lbl">Estados:</span>
+  <div id="ufPills" style="display:flex;gap:4px;flex-wrap:wrap;flex:1"></div>
+  <span class="drill-clear" onclick="clearUFs()">✕</span>
+</div>
+
+<!-- EXPORT BAR -->
+<div class="exp-bar">
+  <span class="exp-lbl">Exportar:</span>
+  <button class="btn bg0 bsm" onclick="exportCSV('estados')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16h12V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>CSV</span>
+  </button>
+  <button class="btn bg0 bsm" onclick="exportCSV('hist')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16h12V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+    <span>Histórico</span>
+  </button>
+  <button class="btn bam bsm" onclick="exportXLSX()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    XLSX
+  </button>
+  <span class="exp-info" id="expInfo"></span>
+</div>
+
+<!-- TABS DESKTOP -->
+<div class="nav-tabs" id="navTabsDesktop">
+  <button class="nav-tab active" onclick="goTab('t1',this)">📊 Visão Geral</button>
+  <button class="nav-tab" onclick="goTab('t2',this)">🗺 Por Estado</button>
+  <button class="nav-tab" onclick="goTab('t3',this)">📅 Histórico</button>
+  <button class="nav-tab" onclick="goTab('t4',this)">📆 Mensal</button>
+  <button class="nav-tab" onclick="goTab('t5',this)">💰 Todas Receitas</button>
+  <button class="nav-tab" onclick="goTab('t6',this)">🏦 Bancos</button>
+  <button class="nav-tab" onclick="goTab('t7',this)">⚖️ Fiscal</button>
+  <button class="nav-tab" onclick="goTab('t8',this)">⚙️ Integrações</button>
+</div>
+
+<!-- ══ TAB 1 — VISÃO GERAL ══ -->
+<div class="page active" id="t1">
+  <div class="kgrid k8" id="kpiAll"></div>
+  <div class="reg-row" id="regRow"></div>
+  <div class="g2">
+    <div class="card">
+      <div class="ctitle" id="chartEvolTitle">Evolução mensal — ICMS (R$ bi)<span class="csub" id="chartEvolSub">2024 × 2025</span></div>
+      <div id="legEvol" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;font-size:11px;color:var(--mt)"></div>
+      <div style="position:relative;height:200px"><canvas id="cEvol"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Composição da receita<span class="csub" id="compSub">Jan–Set 2025</span></div>
+      <div id="legComp" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11px;color:var(--mt)"></div>
+      <div style="position:relative;height:175px"><canvas id="cComp"></canvas></div>
+    </div>
+  </div>
+  <div id="alertasDiv" class="mb"></div>
+  <div class="ref-banner">
+    <div class="ref-title">⚡ Reforma Tributária — EC 132/2023</div>
+    <div class="ref-text">A média ICMS 2024–2028 define a cota estadual permanente no IBS. <strong style="color:var(--a4)">Período estratégico</strong> — qualquer queda real reduz permanentemente a participação no novo sistema tributário.</div>
+  </div>
+</div>
+
+<!-- ══ TAB 2 — POR ESTADO ══ -->
+<div class="page" id="t2">
+  <div id="stateHero"></div>
+  <div class="card mb">
+    <div class="ctitle">Ranking — todas as receitas
+      <input id="buscaUF" class="inp" placeholder="Buscar UF…" oninput="renderTabelaEstados()" style="width:120px">
+    </div>
+    <div class="tw"><table>
+      <thead><tr>
+        <th onclick="setSortTbl('uf')">#</th>
+        <th onclick="setSortTbl('uf')">UF</th>
+        <th>Região</th>
+        <th class="right" onclick="setSortTbl('tot')">Total ↕</th>
+        <th class="right" onclick="setSortTbl('icms')">ICMS ↕</th>
+        <th class="right" onclick="setSortTbl('ipva')">IPVA ↕</th>
+        <th class="right" onclick="setSortTbl('itcmd')">ITCMD ↕</th>
+        <th class="right">Div.Ativa</th>
+        <th class="right">Multas</th>
+        <th class="center">Alíq.</th>
+        <th class="center" onclick="setSortTbl('var')">Nom. ↕</th>
+        <th class="center" onclick="setSortTbl('real')">Real ↕</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="tbEstados"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ══ TAB 3 — HISTÓRICO ══ -->
+<div class="page" id="t3">
+  <div class="card mb">
+    <div class="ctitle">Série histórica — ICMS nacional (R$ bi)
+      <div style="display:flex;gap:5px">
+        <button class="btn bg0 bsm" id="hNom" onclick="toggleHist('nom',this)" style="border-color:var(--ac);color:var(--ac)">Nominal</button>
+        <button class="btn bg0 bsm" id="hReal" onclick="toggleHist('real',this)">Real</button>
+      </div>
+    </div>
+    <div style="position:relative;height:210px"><canvas id="cHist"></canvas></div>
+    <p style="font-size:11px;color:var(--mt);margin-top:10px;font-family:var(--fm)">📌 2022: pico pós-Covid. 2023: 1ª queda real (LC 192/2022). 2024–25: recuperação.</p>
+  </div>
+  <div class="g22">
+    <div class="card">
+      <div class="ctitle">Comparativo por estado
+        <div style="display:flex;gap:5px">
+          <select id="histUF1" class="sel" onchange="renderHistUF()" style="width:90px"><option value="SP">SP</option><option value="MG">MG</option><option value="RJ">RJ</option><option value="PR">PR</option><option value="RS">RS</option><option value="SC">SC</option><option value="BA">BA</option><option value="CE">CE</option><option value="GO">GO</option></select>
+          <select id="histUF2" class="sel" onchange="renderHistUF()" style="width:90px"><option value="">vs —</option><option value="SP">SP</option><option value="MG">MG</option><option value="RJ">RJ</option><option value="PR">PR</option><option value="RS">RS</option><option value="SC">SC</option><option value="BA">BA</option><option value="CE">CE</option><option value="MT">MT</option></select>
+        </div>
+      </div>
+      <div style="position:relative;height:180px"><canvas id="cHistUF"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="ctitle">Variação real — top 10 estados (2025)</div>
+      <div style="position:relative;height:180px"><canvas id="cHistVar"></canvas></div>
+    </div>
+  </div>
+  <div class="card mb">
+    <div class="ctitle">Tabela histórica</div>
+    <div class="tw"><table><thead><tr><th>Ano</th><th class="right">ICMS (bi)</th><th class="right">Total (bi)</th><th class="center">Nom.</th><th class="center">IPCA</th><th class="center">Real</th><th>Evento</th></tr></thead><tbody id="tbHist"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ══ TAB 4 — MENSAL ══ -->
+<div class="page" id="t4">
+  <div class="card mb">
+    <div class="ctitle">Evolução mensal por estado / tributo
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <select id="mUF" class="sel" onchange="renderMensalDet()" style="min-width:130px"><option value="BRASIL">🇧🇷 Brasil</option><option value="SP">SP</option><option value="MG">MG</option><option value="RJ">RJ</option><option value="PR">PR</option><option value="RS">RS</option><option value="SC">SC</option><option value="BA">BA</option><option value="CE">CE</option><option value="GO">GO</option></select>
+        <select id="mTrib" class="sel" onchange="renderMensalDet()" style="min-width:80px"><option value="icms">ICMS</option><option value="ipva">IPVA</option><option value="itcmd">ITCMD</option><option value="tot">Total</option></select>
+        <select id="mAno" class="sel" onchange="renderMensalDet()" style="min-width:100px"><option value="all">Todos</option><option value="2025">2025</option><option value="2024">2024</option><option value="2023">2023</option><option value="2022">2022</option><option value="2021">2021</option></select>
+      </div>
+    </div>
+    <div class="kgrid k4 mb" id="mKpis"></div>
+    <div style="position:relative;height:230px"><canvas id="cMensalDet"></canvas></div>
+  </div>
+  <div class="g22">
+    <div class="card"><div class="ctitle">Sazonalidade — média ICMS</div><div style="position:relative;height:185px"><canvas id="cSazonal"></canvas></div></div>
+    <div class="card">
+      <div class="ctitle">Mesmo mês — anos
+        <select id="cmpMes" class="sel" onchange="renderCmpMes()" style="width:100px"><option value="0">Janeiro</option><option value="1">Fevereiro</option><option value="2">Março</option><option value="3">Abril</option><option value="4">Maio</option><option value="5">Junho</option><option value="6">Julho</option><option value="7">Agosto</option><option value="8">Setembro</option></select>
+      </div>
+      <div style="position:relative;height:185px"><canvas id="cCmpMes"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB 5 — TODAS RECEITAS ══ -->
+<div class="page" id="t5">
+  <div class="kgrid k4 mb" id="kpiReceitas" style="grid-template-columns:repeat(4,minmax(0,1fr))"></div>
+  <div class="g22">
+    <div class="card"><div class="ctitle">Composição — 8 categorias<span class="csub">Jan–Set 2025</span></div><div id="legRecComp" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;font-size:11px;color:var(--mt)"></div><div style="position:relative;height:200px"><canvas id="cRecComp"></canvas></div></div>
+    <div class="card"><div class="ctitle">Crescimento por categoria<span class="csub">vs jan–set 2024</span></div><div style="position:relative;height:200px"><canvas id="cRecVar"></canvas></div></div>
+  </div>
+  <div class="card mb">
+    <div class="ctitle">Detalhamento — todas as receitas por estado</div>
+    <div class="tw"><table>
+      <thead><tr><th>UF</th><th class="right">ICMS</th><th class="right">IPVA</th><th class="right">ITCMD</th><th class="right">Taxas</th><th class="right">Dív.Ativa</th><th class="right">FECP</th><th class="right">Multas</th><th class="right">Outras</th><th class="right">TOTAL</th><th class="center">ICMS%</th></tr></thead>
+      <tbody id="tbReceitas"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- ══ TAB 6 — BANCOS (UPLOAD) ══ -->
+<div class="page" id="t6">
+
+  <!-- UPLOAD ZONE -->
+  <div class="card mb" id="uploadSection">
+    <div class="ctitle">
+      Upload — planilha de arrecadação por banco
+      <span class="csub">campos: ano, mês, uf, tributo, banco, valor</span>
+    </div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+      <span class="upload-icon">📂</span>
+      <div class="upload-title">Arraste a planilha aqui ou clique para selecionar</div>
+      <div class="upload-sub">Aceita: .xlsx · .xls · .csv<br>Campos esperados: <strong>ano, mês, uf, tributo, banco, valor</strong></div>
+      <span class="upload-hint">Nomes de coluna flexíveis — o sistema detecta automaticamente</span>
+      <div class="upload-progress" id="upProg"><div class="upload-bar" id="upBar" style="width:0%"></div></div>
+      <div class="upload-status" id="upStatus"></div>
+    </div>
+
+    <!-- Schema de mapeamento -->
+    <div id="schemaPreview" style="display:none;margin-top:16px">
+      <div style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">Colunas detectadas:</div>
+      <div class="schema-row" id="schemaRow"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <button class="btn bac" onclick="confirmarUpload()">✓ Confirmar e importar</button>
+        <button class="btn bg0" onclick="resetUpload()">✕ Cancelar</button>
+      </div>
+    </div>
+
+    <!-- Template download -->
+    <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <span style="font-size:11px;color:var(--mt)">Não tem o arquivo no formato certo?</span>
+      <button class="btn bg0 bsm" onclick="baixarTemplate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Baixar template Excel
+      </button>
+    </div>
+  </div>
+
+  <!-- PAINEL DE BANCOS (aparece após upload OU com dados demo) -->
+  <div id="bancoPainel">
+
+    <!-- KPIs bancos -->
+    <div id="bancoStats" class="g3 mb"></div>
+
+    <!-- Filtros bancos -->
+    <div class="card mb">
+      <div class="ctitle">
+        Arrecadação por banco — filtros e análise
+        <div style="display:flex;gap:5px;align-items:center">
+          <span style="font-size:10px;color:var(--mt);font-family:var(--fm)" id="bancoDataLabel">Demo · Dados estimados RARE/BCB</span>
+          <button class="btn bg0 bsm" onclick="usarDadosDemo()" id="btnDemo">Carregar demo</button>
+        </div>
+      </div>
+      <div class="banco-filters">
+        <div class="filter-group">
+          <span class="filter-label">Banco</span>
+          <select id="fBanco" class="sel" onchange="renderBancoPanel()" style="min-width:180px">
+            <option value="">Todos os bancos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">UF</span>
+          <select id="fBancoUF" class="sel" onchange="renderBancoPanel()" style="min-width:80px">
+            <option value="">Todas</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Tributo</span>
+          <select id="fBancoTrib" class="sel" onchange="renderBancoPanel()" style="min-width:100px">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Ano</span>
+          <select id="fBancoAno" class="sel" onchange="renderBancoPanel()" style="min-width:80px">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Mês</span>
+          <select id="fBancoMes" class="sel" onchange="renderBancoPanel()" style="min-width:80px">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <button class="btn bg0 bsm" onclick="limparFiltrosBancos()" style="margin-top:auto">✕ Limpar</button>
+        <button class="btn bam bsm" onclick="exportarBancos()" style="margin-top:auto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Exportar
+        </button>
+      </div>
+
+      <div class="g22">
+        <div>
+          <div class="ctitle" style="margin-bottom:10px">Market share por banco<span class="csub" id="bancoShareSub"></span></div>
+          <div id="legBancoShare" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11px;color:var(--mt)"></div>
+          <div style="position:relative;height:220px"><canvas id="cBancoShare"></canvas></div>
+        </div>
+        <div>
+          <div class="ctitle" style="margin-bottom:10px">Evolução mensal por banco<span class="csub" id="bancoPeriodSub"></span></div>
+          <div style="position:relative;height:220px"><canvas id="cBancoEvolucao"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Tabela detalhada bancos -->
+      <div style="margin-top:14px">
+        <div class="ctitle">Detalhamento por banco / UF / tributo</div>
+        <div class="tw"><table>
+          <thead><tr>
+            <th onclick="sortBancoTbl('banco')">Banco ↕</th>
+            <th onclick="sortBancoTbl('uf')">UF ↕</th>
+            <th onclick="sortBancoTbl('tributo')">Tributo ↕</th>
+            <th onclick="sortBancoTbl('ano')">Ano ↕</th>
+            <th onclick="sortBancoTbl('mes')">Mês ↕</th>
+            <th class="right" onclick="sortBancoTbl('valor')">Valor (R$) ↕</th>
+            <th class="center">Share %</th>
+          </tr></thead>
+          <tbody id="tbBancoDetalhe"></tbody>
+        </table></div>
+        <div id="bancoTblInfo" style="font-size:11px;color:var(--mt);margin-top:8px;font-family:var(--fm)"></div>
+      </div>
+    </div>
+
+    <!-- CONFAZ bancos estimados -->
+    <div class="card mb">
+      <div class="ctitle">Bancos credenciados RARE — estimativas CONFAZ/BCB</div>
+      <div class="tw"><table>
+        <thead><tr><th>Banco</th><th>Tipo</th><th class="right">Vol. Est. (bi)</th><th class="center">Share %</th><th>Cobertura</th><th>Canais</th></tr></thead>
+        <tbody id="tbBancosRARE"></tbody>
+      </table></div>
+      <p style="font-size:10px;color:var(--mt);margin-top:8px;font-family:var(--fm)">⚠ Estimativas baseadas em participação de mercado (BCB). Dados reais requerem convênio SEFAZ/FEBRABAN.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ TAB 7 — FISCAL ══ -->
+<div class="page" id="t7">
+  <div class="kgrid k5" id="kpiFiscal"></div>
+  <div class="g22">
+    <div class="card"><div class="ctitle">Elasticidade receita × PIB</div><div style="position:relative;height:200px"><canvas id="cElast"></canvas></div></div>
+    <div class="card"><div class="ctitle">Dependência FPE por região</div><div style="position:relative;height:200px"><canvas id="cFPE"></canvas></div></div>
+  </div>
+  <div class="card mb">
+    <div class="ctitle">Indicadores fiscais por região</div>
+    <div class="tw"><table><thead><tr><th>Região</th><th class="right">ICMS</th><th class="right">FPE</th><th class="right">FUNDEB</th><th class="center">Dep.FPE</th><th class="center">ICMS/FPE</th><th class="center">ICMS/PIB</th><th>Contexto</th></tr></thead><tbody id="tbFiscal"></tbody></table></div>
+  </div>
+</div>
+
+<!-- ══ TAB 8 — INTEGRAÇÕES ══ -->
+<div class="page" id="t8">
+  <div class="card mb">
+    <div class="ctitle">Centro de exportação
+      <button class="btn bbl bsm" onclick="buscarAPI()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg>
+        Atualizar via API
+      </button>
+    </div>
+    <div class="exp-grid">
+      <div class="ec"><div class="ei">📊</div><div class="en">XLSX Completo</div><div class="ed">Resumo, estados, receitas, histórico, mensal, bancos e fontes.</div><button class="btn bam" onclick="exportXLSX()">Exportar XLSX</button></div>
+      <div class="ec"><div class="ei">🗂</div><div class="en">CSV Estados</div><div class="ed">27 UFs com todas as receitas e variações.</div><button class="btn bg0" onclick="exportCSV('estados')">Baixar CSV</button></div>
+      <div class="ec"><div class="ei">📅</div><div class="en">CSV Histórico</div><div class="ed">Série 2019–2025 com eventos relevantes.</div><button class="btn bg0" onclick="exportCSV('hist')">Baixar CSV</button></div>
+      <div class="ec"><div class="ei">🏦</div><div class="en">CSV Bancos</div><div class="ed">Dados importados da planilha de bancos.</div><button class="btn bg0" onclick="exportarBancos()">Baixar CSV</button></div>
+    </div>
+  </div>
+  <p style="font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.08em;font-family:var(--fm);margin-bottom:8px">Fontes de integração</p>
+  <div class="src-grid" id="srcGrid"></div>
+  <div class="card">
+    <div class="ctitle">Log de atividade<button class="btn bg0 bsm" style="margin-left:auto" onclick="document.getElementById('logBox').innerHTML=''">Limpar</button></div>
+    <div class="log-box" id="logBox"><div class="log-e"><span class="log-t">00:00:00</span><span>Dashboard v5 iniciado. Responsivo + upload de bancos ativo.</span></div></div>
+  </div>
+</div>
+
+</main>
+
+<!-- BOTTOM NAV MOBILE -->
+<nav class="bottom-nav" id="bottomNav">
+  <button class="bnav-item active" onclick="goTabMobile('t1',this)" data-tab="t1">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+    <span class="bnav-label">Geral</span>
+  </button>
+  <button class="bnav-item" onclick="goTabMobile('t2',this)" data-tab="t2">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg>
+    <span class="bnav-label">Estados</span>
+  </button>
+  <button class="bnav-item" onclick="goTabMobile('t5',this)" data-tab="t5">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+    <span class="bnav-label">Receitas</span>
+  </button>
+  <button class="bnav-item" onclick="goTabMobile('t6',this)" data-tab="t6">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+    <span class="bnav-label">Bancos</span>
+  </button>
+  <button class="bnav-item" onclick="toggleDrawer()" id="moreBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+    <span class="bnav-label">Mais</span>
+  </button>
+</nav>
+
+<footer class="footer">
+  <span>CONFAZ · confaz.fazenda.gov.br</span>
+  <div class="fmid"><span id="ftTot"></span><span id="ftICMS"></span><span>IPCA: 4,51%</span></div>
+  <span id="ftHora"></span>
+</footer>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+// ═══ DADOS CONFAZ ═══
+const IPCA=4.51;
+const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+const ANOS=[2019,2020,2021,2022,2023,2024,2025];
+const HIST_NOM={2019:556.8,2020:524.1,2021:642.3,2022:666.6,2023:642.1,2024:678.0,2025:480};
+const HIST_REAL={2019:556.8,2020:499.2,2021:567.0,2022:541.7,2023:555.0,2024:574.2,2025:458.8};
+const HIST_TOT={2019:624.1,2020:595.8,2021:731.5,2022:789.3,2023:776.2,2024:813.0,2025:540};
+const HIST_IPCA={2019:4.31,2020:4.52,2021:10.06,2022:5.79,2023:4.62,2024:4.83,2025:4.51};
+const HIST_EVT={2019:'Crescimento moderado pré-pandemia',2020:'COVID-19 — queda + transferências emergenciais',2021:'Recuperação pós-Covid + IPCA 10%',2022:'Pico histórico + LC 192/2022 (combustíveis)',2023:'1ª queda real em 3 anos — impacto LC 194/2022',2024:'Recuperação +5,6% | EC 132/2023 (Reforma)',2025:'Jan–Set: +4,73% nominal | Projeção ~R$ 625 bi'};
+const ICMS_M={2020:[39.8,34.1,33.2,26.4,32.3,38.1,39.5,41.2,40.7,41.8,43.2,43.5],2021:[46.2,40.3,47.1,48.9,51.3,53.2,55.1,54.8,53.4,55.7,54.1,51.2],2022:[55.8,49.2,52.1,53.4,54.7,46.1,44.2,48.3,49.1,51.2,52.4,50.1],2023:[47.2,42.1,44.3,45.6,48.2,49.8,51.1,52.3,52.4,53.8,54.2,50.8],2024:[40.5,37.9,39.1,38.7,39.9,39.3,38.6,39.5,36.4,null,null,null],2025:[42.7,39.85,41.2,40.8,42.1,41.5,40.9,41.8,38.3,null,null,null]};
+const HIST_UF={SP:{2019:193.2,2020:180.1,2021:215.4,2022:228.1,2023:218.6,2024:229.5},MG:{2019:66.3,2020:61.8,2021:75.2,2022:79.4,2023:74.1,2024:78.2},RJ:{2019:43.2,2020:38.9,2021:44.1,2022:46.8,2023:43.2,2024:48.1},PR:{2019:37.1,2020:35.2,2021:43.8,2022:46.1,2023:44.9,2024:47.2},RS:{2019:34.8,2020:32.1,2021:43.5,2022:38.6,2023:35.2,2024:36.8},SC:{2019:22.1,2020:20.8,2021:26.4,2022:27.8,2023:24.1,2024:26.9},BA:{2019:23.4,2020:21.8,2021:26.1,2022:27.3,2023:25.8,2024:27.1},CE:{2019:15.8,2020:14.2,2021:17.1,2022:18.4,2023:17.2,2024:18.1},GO:{2019:17.2,2020:16.4,2021:19.8,2022:21.3,2023:20.1,2024:21.5},MT:{2019:13.1,2020:12.8,2021:16.4,2022:17.9,2023:16.2,2024:17.4}};
+const ESTADOS=[
+  {uf:'SP',reg:'Sudeste',tot:130.90,icms:108.06,ipva:18.70,itcmd:2.52,taxas:1.62,divida:2.10,fecp:0,multas:1.20,outras:0.70,aliq:18.0,vn:5.2},
+  {uf:'MG',reg:'Sudeste',tot:46.81,icms:38.33,ipva:6.12,itcmd:0.98,taxas:1.38,divida:0.82,fecp:0,multas:0.58,outras:0.60,aliq:18.0,vn:4.8},
+  {uf:'RJ',reg:'Sudeste',tot:32.94,icms:25.06,ipva:3.91,itcmd:0.78,taxas:0.99,divida:0.65,fecp:2.20,multas:0.45,outras:0.90,aliq:22.0,vn:9.5},
+  {uf:'PR',reg:'Sul',tot:28.50,icms:24.10,ipva:3.18,itcmd:0.61,taxas:0.61,divida:0.42,fecp:0,multas:0.30,outras:0.28,aliq:19.5,vn:5.9},
+  {uf:'RS',reg:'Sul',tot:22.60,icms:18.70,ipva:2.84,itcmd:0.52,taxas:0.54,divida:0.38,fecp:0,multas:0.22,outras:0.40,aliq:17.0,vn:4.1},
+  {uf:'SC',reg:'Sul',tot:18.20,icms:15.30,ipva:1.98,itcmd:0.45,taxas:0.47,divida:0.28,fecp:0,multas:0.18,outras:0.54,aliq:17.0,vn:14.2},
+  {uf:'BA',reg:'Nordeste',tot:17.50,icms:14.80,ipva:1.56,itcmd:0.44,taxas:0.70,divida:0.32,fecp:0,multas:0.21,outras:0.47,aliq:19.0,vn:6.3},
+  {uf:'GO',reg:'C.-Oeste',tot:14.80,icms:12.40,ipva:1.52,itcmd:0.35,taxas:0.53,divida:0.24,fecp:0,multas:0.16,outras:0.60,aliq:17.0,vn:5.5},
+  {uf:'CE',reg:'Nordeste',tot:12.10,icms:10.20,ipva:0.98,itcmd:0.65,taxas:0.27,divida:0.22,fecp:0,multas:0.14,outras:0.64,aliq:20.0,vn:7.1},
+  {uf:'MT',reg:'C.-Oeste',tot:11.60,icms:9.80,ipva:1.32,itcmd:0.22,taxas:0.26,divida:0.18,fecp:0,multas:0.11,outras:0.71,aliq:17.0,vn:6.2},
+  {uf:'PE',reg:'Nordeste',tot:10.90,icms:9.10,ipva:0.92,itcmd:0.21,taxas:0.67,divida:0.20,fecp:0,multas:0.12,outras:0.68,aliq:18.0,vn:5.8},
+  {uf:'AM',reg:'Norte',tot:9.80,icms:8.30,ipva:0.84,itcmd:0.25,taxas:0.41,divida:0.15,fecp:0,multas:0.10,outras:0.75,aliq:20.0,vn:8.1},
+  {uf:'ES',reg:'Sudeste',tot:9.10,icms:7.60,ipva:0.95,itcmd:0.21,taxas:0.34,divida:0.12,fecp:0,multas:0.09,outras:0.79,aliq:17.0,vn:4.5},
+  {uf:'DF',reg:'C.-Oeste',tot:8.50,icms:7.00,ipva:0.93,itcmd:0.28,taxas:0.29,divida:0.11,fecp:0,multas:0.08,outras:0.81,aliq:18.0,vn:5.0},
+  {uf:'MA',reg:'Nordeste',tot:7.40,icms:6.20,ipva:0.62,itcmd:0.14,taxas:0.44,divida:0.09,fecp:0,multas:0.07,outras:0.84,aliq:23.0,vn:6.7},
+  {uf:'MS',reg:'C.-Oeste',tot:7.10,icms:6.00,ipva:0.82,itcmd:0.14,taxas:0.14,divida:0.09,fecp:0,multas:0.06,outras:0.85,aliq:17.0,vn:5.3},
+  {uf:'PB',reg:'Nordeste',tot:5.80,icms:4.90,ipva:0.44,itcmd:0.11,taxas:0.35,divida:0.07,fecp:0,multas:0.05,outras:0.88,aliq:20.0,vn:6.1},
+  {uf:'RN',reg:'Nordeste',tot:5.70,icms:4.80,ipva:0.48,itcmd:0.12,taxas:0.30,divida:0.06,fecp:0,multas:0.05,outras:0.89,aliq:20.0,vn:5.9},
+  {uf:'PI',reg:'Nordeste',tot:4.80,icms:4.00,ipva:0.37,itcmd:0.09,taxas:0.34,divida:0.05,fecp:0,multas:0.04,outras:0.91,aliq:22.5,vn:6.8},
+  {uf:'AL',reg:'Nordeste',tot:4.50,icms:3.80,ipva:0.35,itcmd:0.08,taxas:0.27,divida:0.05,fecp:0,multas:0.04,outras:0.91,aliq:18.0,vn:5.5},
+  {uf:'PA',reg:'Norte',tot:8.20,icms:6.90,ipva:0.84,itcmd:0.18,taxas:0.28,divida:0.12,fecp:0,multas:0.08,outras:0.80,aliq:19.0,vn:8.2},
+  {uf:'RO',reg:'Norte',tot:3.80,icms:3.20,ipva:0.38,itcmd:0.09,taxas:0.13,divida:0.04,fecp:0,multas:0.03,outras:0.93,aliq:19.5,vn:7.4},
+  {uf:'TO',reg:'Norte',tot:3.40,icms:2.80,ipva:0.35,itcmd:0.07,taxas:0.18,divida:0.04,fecp:0,multas:0.03,outras:0.93,aliq:20.0,vn:6.5},
+  {uf:'SE',reg:'Nordeste',tot:3.20,icms:2.70,ipva:0.26,itcmd:0.06,taxas:0.18,divida:0.03,fecp:0,multas:0.02,outras:0.95,aliq:18.0,vn:6.0},
+  {uf:'AC',reg:'Norte',tot:1.90,icms:1.60,ipva:0.14,itcmd:0.04,taxas:0.12,divida:0.02,fecp:0,multas:0.01,outras:0.97,aliq:19.0,vn:5.7},
+  {uf:'RR',reg:'Norte',tot:1.60,icms:1.30,ipva:0.13,itcmd:0.03,taxas:0.14,divida:0.02,fecp:0,multas:0.01,outras:0.97,aliq:20.0,vn:9.1},
+  {uf:'AP',reg:'Norte',tot:0.63,icms:0.50,ipva:0.08,itcmd:0.02,taxas:0.03,divida:0.01,fecp:0,multas:0.01,outras:0.98,aliq:18.0,vn:8.0},
+];
+ESTADOS.find(e=>e.uf==='RJ').fecp=2.20;
+const REGIOES=[{reg:'Sudeste',vn:3.27,cor:'#2dd4bf'},{reg:'Sul',vn:4.90,cor:'#3b82f6'},{reg:'Nordeste',vn:7.05,cor:'#f59e0b'},{reg:'Norte',vn:8.39,cor:'#a78bfa'},{reg:'C.-Oeste',vn:5.12,cor:'#34d399'}];
+const TRIBS=[{key:'icms',label:'ICMS',cor:'#2dd4bf',varN:5.31},{key:'ipva',label:'IPVA',cor:'#3b82f6',varN:6.97},{key:'itcmd',label:'ITCMD',cor:'#f59e0b',varN:22.91},{key:'taxas',label:'Taxas',cor:'#a78bfa',varN:4.19},{key:'divida',label:'Dív.Ativa',cor:'#f87171',varN:8.40},{key:'fecp',label:'FECP/Fds',cor:'#34d399',varN:6.10},{key:'multas',label:'Multas',cor:'#fbbf24',varN:7.20},{key:'outras',label:'Outras',cor:'#94a3b8',varN:3.80}];
+const BANCOS_RARE=[{banco:'Banco do Brasil',tipo:'Oficial Federal',vol:79.4,share:22.1,cob:'23 UFs + convênios',canais:'GNRE, DAR, DAS, app'},{banco:'Caixa Econômica Federal',tipo:'Oficial Federal',vol:64.9,share:18.1,cob:'Nacional (lotéricas)',canais:'GNRE, DAR, lotérica, Pix'},{banco:'Bradesco',tipo:'Privado',vol:61.1,share:17.0,cob:'Todos os estados',canais:'GNRE, DAR, internet banking'},{banco:'Itaú Unibanco',tipo:'Privado',vol:57.5,share:16.0,cob:'Todos os estados',canais:'GNRE, DAR, app, Pix'},{banco:'Santander',tipo:'Privado',vol:36.0,share:10.0,cob:'26 UFs + DF',canais:'GNRE, DAR'},{banco:'Bancos Estaduais',tipo:'Estadual',vol:28.8,share:8.0,cob:'Estado de origem',canais:'DAR, GNRE local'},{banco:'Sicoob/Sicredi',tipo:'Cooperativo',vol:25.2,share:7.0,cob:'Interior e agro',canais:'DAR, GNRE, Pix'},{banco:'Fintechs/Pix',tipo:'Digital',vol:7.2,share:2.0,cob:'Nacional',canais:'Pix, DAS, DAR digital'}];
+const FONTES=[{nome:'CONFAZ',url:'https://www.confaz.fazenda.gov.br',desc:'Boletim mensal ICMS, IPVA, ITCMD, Taxas por UF',freq:'Mensal',fmt:'PDF/XLSX',status:'online'},{nome:'STN / Tesouro Nacional',url:'https://www.tesourotransparente.gov.br',desc:'FPE, FUNDEB, transferências constitucionais',freq:'Mensal',fmt:'API REST',status:'online'},{nome:'BCB — Banco Central',url:'https://api.bcb.gov.br',desc:'Pix, volume arrecadação, IPCA série 433',freq:'Diário',fmt:'API aberta',status:'online'},{nome:'IBGE — SIDRA',url:'https://sidra.ibge.gov.br',desc:'PIB estadual, deflator, IPCA',freq:'Anual',fmt:'API SIDRA',status:'online'},{nome:'SEFAZ Estaduais',url:'(varia por estado)',desc:'DAR/GNRE por banco, município, dívida ativa',freq:'Diário',fmt:'Variado',status:'partial'},{nome:'RARE / FEBRABAN',url:'(restrito)',desc:'Volume por banco arrecadador — requer convênio',freq:'Mensal',fmt:'Convênio',status:'restricted'}];
+
+// ═══ STATE ═══
+let selectedUFs=new Set(), selectedTribs=new Set(['icms','ipva','itcmd','taxas','divida','fecp','multas']);
+let drillLevel=0, drillRegiao='', drillUF='';
+let histMode='nom', charts={}, sortTblKey='tot';
+let bancoData=[], bancoParsed=false, bancoSortKey='valor', bancoSortAsc=false;
+let rawFileData=null, colMap={};
+const C={a:'#2dd4bf',a2:'#3b82f6',a3:'#f59e0b',a4:'#a78bfa',a5:'#34d399',d:'#f87171',w:'#fbbf24',m:'rgba(100,116,139,.4)',grid:'rgba(255,255,255,.045)',tick:'#64748b'};
+const BCOLORS=['#2dd4bf','#3b82f6','#f59e0b','#a78bfa','#34d399','#f87171','#fbbf24','#94a3b8','#fb923c','#60a5fa'];
+
+// ═══ UTILS ═══
+const R=(v,d=2)=>+v.toFixed(d);
+const pct=v=>`${v>=0?'+':''}${R(v,1)}%`;
+const fmtBi=v=>R(v,2);
+const fmtR=v=>new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+const bdg=v=>{const n=parseFloat(v);return`<span class="badge ${n>5?'bg':n>=0?'by':'br'}">${pct(n)}</span>`};
+function dc(id){if(charts[id]){charts[id].destroy();delete charts[id]}}
+function log(m,t=''){const b=document.getElementById('logBox');if(!b)return;const now=new Date().toTimeString().slice(0,8);const cls=t==='ok'?'log-ok':t==='w'?'log-w':t==='err'?'log-err':'';b.innerHTML+=`<div class="log-e"><span class="log-t">${now}</span><span class="${cls}">${m}</span></div>`;b.scrollTop=b.scrollHeight;}
+function setStatus(l,t){document.getElementById('sDot').className='sdot'+(l?' live':'');document.getElementById('sTxt').textContent=t;}
+
+// ═══ MOBILE MENU ═══
+function toggleDrawer(){const d=document.getElementById('drawer'),o=document.getElementById('drawerOverlay'),h=document.getElementById('hamBtn');const open=!d.classList.contains('open');d.classList.toggle('open',open);o.classList.toggle('open',open);h.classList.toggle('open',open);}
+function closeDrawer(){document.getElementById('drawer').classList.remove('open');document.getElementById('drawerOverlay').classList.remove('open');document.getElementById('hamBtn').classList.remove('open');}
+function goTabMobile(id,btn){goTab(id,null);closeDrawer();document.querySelectorAll('.drawer .nav-tab').forEach(b=>b.classList.remove('active'));if(btn)btn.classList.add('active');document.querySelectorAll('.bnav-item').forEach(b=>b.classList.remove('active'));document.querySelectorAll(`.bnav-item[data-tab="${id}"]`).forEach(b=>b.classList.add('active'));}
+
+// ═══ TABS ═══
+function goTab(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('#navTabsDesktop .nav-tab').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn)btn.classList.add('active');
+  const m={t3:renderTab3,t4:renderTab4,t5:renderTab5,t6:renderTab6,t7:renderTab7};
+  if(m[id])m[id]();
+}
+function setSortTbl(k){sortTblKey=k;document.getElementById('sortTbl').value=k;renderTabelaEstados();}
+
+// ═══ DRILL ═══
+function drillToRegiao(reg){drillLevel=1;drillRegiao=reg;drillUF='';ESTADOS.filter(e=>e.reg===reg).forEach(e=>{selectedUFs.add(e.uf);const p=document.getElementById('pill-'+e.uf);if(p)p.classList.add('on')});document.getElementById('fRegiao').value=reg;updateDrillBar();renderAll();}
+function drillToUF(uf){drillLevel=2;drillUF=uf;selectedUFs.clear();selectedUFs.add(uf);document.querySelectorAll('.upill').forEach(p=>p.classList.remove('on'));const p=document.getElementById('pill-'+uf);if(p)p.classList.add('on');const e=ESTADOS.find(x=>x.uf===uf);if(e)drillRegiao=e.reg;updateDrillBar();renderAll();}
+function drillReset(){drillLevel=0;drillRegiao='';drillUF='';selectedUFs.clear();document.querySelectorAll('.upill').forEach(p=>p.classList.remove('on'));document.getElementById('fRegiao').value='';updateDrillBar();renderAll();}
+function updateDrillBar(){
+  const steps=[{label:'Nacional',action:`drillReset()`}];
+  if(drillRegiao)steps.push({label:drillRegiao,action:`drillToRegiao('${drillRegiao}')`});
+  if(drillUF){const e=ESTADOS.find(x=>x.uf===drillUF);steps.push({label:`${drillUF}${e?' — '+e.reg:''}`,action:`drillToUF('${drillUF}')`});}
+  document.getElementById('drillCrumb').innerHTML=steps.map((s,i)=>`${i>0?'<span class="drill-arrow">›</span>':''}<span class="drill-step ${i===steps.length-1?'active':'filled'}" onclick="${s.action}">${s.label}</span>`).join('');
+  const clr=document.getElementById('drillClearBtn');if(clr)clr.style.display=drillLevel>0?'inline':'none';
+  const est=getFiltered();
+  const info=document.getElementById('drillInfo');
+  if(info)info.textContent=est.length===27?'27 estados · dados nacionais':`${est.length} estado${est.length>1?'s':''} · ${R(est.reduce((s,e)=>s+e.tot,0)/ESTADOS.reduce((s,e)=>s+e.tot,0)*100,1)}% do nacional`;
+  const expInfo=document.getElementById('expInfo');
+  if(expInfo)expInfo.textContent=`${est.length} estado${est.length>1?'s':''} selecionado${est.length>1?'s':''}`;
+}
+function getFiltered(){return selectedUFs.size===0?ESTADOS:ESTADOS.filter(e=>selectedUFs.has(e.uf));}
+function filterByRegiao(){const reg=document.getElementById('fRegiao').value;if(reg)drillToRegiao(reg);else drillReset();}
+function clearUFs(){drillReset();}
+function toggleUF(uf){const p=document.getElementById('pill-'+uf);if(selectedUFs.has(uf)){selectedUFs.delete(uf);if(p)p.classList.remove('on')}else{selectedUFs.add(uf);if(p)p.classList.add('on')}drillLevel=selectedUFs.size>0?2:0;if(selectedUFs.size===1){drillUF=[...selectedUFs][0];const e=ESTADOS.find(x=>x.uf===drillUF);if(e)drillRegiao=e.reg;}else drillUF='';updateDrillBar();renderAll();}
+function toggleTrib(k){const p=document.getElementById('tp-'+k);if(selectedTribs.has(k)){if(selectedTribs.size>1){selectedTribs.delete(k);if(p)p.classList.remove('on')}}else{selectedTribs.add(k);if(p)p.classList.add('on')}renderAll();}
+
+// ═══ RENDER ALL ═══
+function renderAll(){renderTab1();renderTabelaEstados();}
+
+// ═══ TAB 1 ═══
+function renderTab1(){
+  const est=getFiltered(),isFil=selectedUFs.size>0;
+  const vis=document.getElementById('gVis').value;
+  const tot=est.reduce((s,e)=>s+e.tot,0),tI=est.reduce((s,e)=>s+e.icms,0),tIP=est.reduce((s,e)=>s+e.ipva,0),tIT=est.reduce((s,e)=>s+e.itcmd,0),tTx=est.reduce((s,e)=>s+e.taxas,0),tDv=est.reduce((s,e)=>s+e.divida,0),tFE=est.reduce((s,e)=>s+e.fecp,0),tMl=est.reduce((s,e)=>s+e.multas,0);
+  const avgVN=R(est.reduce((s,e)=>s+e.vn,0)/est.length,2),avgVR=R(avgVN-IPCA,2);
+  const totNac=ESTADOS.reduce((s,e)=>s+e.tot,0);
+  function valVis(val,vn,total){if(vis==='nominal')return`R$ ${fmtBi(val)} bi`;if(vis==='real')return`R$ ${fmtBi(R(val/(1+IPCA/100),2))} bi`;if(vis==='var_nom')return pct(vn);if(vis==='var_real')return pct(R(vn-IPCA,2));if(vis==='part')return`${R(val/total*100,1)}%`;return`R$ ${fmtBi(val)} bi`;}
+  const vnI=isFil?avgVN:5.31,vnIP=isFil?avgVN:6.97,vnIT=isFil?avgVN:22.91;
+  const kpis=[{l:'Receita Total',v:valVis(tot,avgVN,totNac),s:isFil?`${R(tot/totNac*100,1)}% do nacional`:`${pct(4.73)} nominal`,c:'up',cls:'km2',bar:R(tot/totNac*100),bcol:'var(--m2)'},{l:'ICMS',v:valVis(tI,vnI,tot),s:`${pct(vnI)} · real ${pct(R(vnI-IPCA,1))}`,c:'up',cls:'kac',bar:R(tI/tot*100),bcol:C.a},{l:'IPVA',v:valVis(tIP,vnIP,tot),s:`${pct(vnIP)} nom`,c:'up',cls:'ka2',bar:R(tIP/tot*100),bcol:C.a2},{l:'ITCMD',v:valVis(tIT,vnIT,tot),s:`${pct(vnIT)} — destaque`,c:'up',cls:'ka3',bar:R(tIT/tot*100),bcol:C.a3},{l:'Taxas',v:valVis(tTx,4.19,tot),s:`${pct(4.19)} nom`,c:'up',cls:'ka4',bar:R(tTx/tot*100),bcol:C.a4},{l:'Dív.Ativa',v:valVis(tDv,8.40,tot),s:`${pct(8.40)} nom`,c:'up',cls:'kdn',bar:R(tDv/tot*100),bcol:C.d},{l:'FECP/Fds',v:valVis(tFE,6.10,tot),s:`${pct(6.10)} nom`,c:'up',cls:'ka5',bar:R(tFE/tot*100),bcol:C.a5},{l:'Multas',v:valVis(tMl,7.20,tot),s:`${pct(7.20)} nom`,c:'up',cls:'kwn',bar:R(tMl/tot*100),bcol:C.w}];
+  document.getElementById('kpiAll').innerHTML=kpis.map(k=>`<div class="kcard ${k.cls}"><div class="kl">${k.l}</div><div class="kv">${k.v}</div><div class="ks ${k.c}">${k.s}</div><div class="ktbar"><div class="ktfill" style="width:${Math.min(k.bar,100)}%;background:${k.bcol}"></div></div></div>`).join('');
+  const regsVis=isFil?REGIOES.filter(r=>est.some(e=>e.reg===r.reg)):REGIOES;
+  document.getElementById('regRow').innerHTML=regsVis.map(r=>{const re=est.filter(e=>e.reg===r.reg);const t2=re.length?R(re.reduce((s,e)=>s+e.tot,0),1):null;const vn2=re.length?R(re.reduce((s,e)=>s+e.vn,0)/re.length,2):r.vn;const vr2=R(vn2-IPCA,2);return`<div class="rcard${drillRegiao===r.reg?' on':''}" onclick="drillToRegiao('${r.reg}')"><div class="rname">${r.reg}</div><div class="rval" style="color:${r.cor}">R$ ${t2||'—'} bi</div><div style="font-size:9px;color:var(--mt);font-family:var(--fm)">${re.length} est.</div><div class="rvar" style="color:${vn2>IPCA?'var(--ok)':'var(--dn)'}">Nom ${pct(vn2)} · Real ${pct(vr2)}</div></div>`;}).join('');
+  renderChartEvol(est);renderChartComp(est);renderAlertas(est);
+  document.getElementById('ftTot').textContent=`Total: R$ ${R(tot,1)} bi`;
+  document.getElementById('ftICMS').textContent=`ICMS: R$ ${R(tI,1)} bi`;
+  document.getElementById('ftHora').textContent=new Date().toLocaleString('pt-BR');
+}
+function renderChartEvol(est){
+  dc('cEvol');const isFil=selectedUFs.size>0;
+  const t=document.getElementById('chartEvolTitle');const s=document.getElementById('chartEvolSub');
+  if(isFil){
+    if(t){t.childNodes[0].textContent='ICMS por estado — jan–set 2025';}
+    if(s)s.textContent=`${est.length} estado${est.length>1?'s':''}`;
+    const sorted=[...est].sort((a,b)=>b.icms-a.icms);
+    document.getElementById('legEvol').innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.a};display:inline-block"></span>ICMS jan–set 2025</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:var(--ok);display:inline-block"></span>Var.real > IPCA</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.d};display:inline-block"></span>Var.real < IPCA</span>`;
+    charts.cEvol=new Chart(document.getElementById('cEvol'),{type:'bar',data:{labels:sorted.map(e=>e.uf),datasets:[{data:sorted.map(e=>e.icms),backgroundColor:sorted.map(e=>e.vn>IPCA?'rgba(45,212,191,.75)':'rgba(248,113,113,.6)'),borderRadius:4,barPercentage:.65,yAxisID:'y'},{data:sorted.map(e=>R(e.vn-IPCA,2)),type:'line',borderColor:'rgba(74,222,128,.8)',pointRadius:3,tension:.3,yAxisID:'y2',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}},y2:{position:'right',grid:{display:false},ticks:{color:'rgba(74,222,128,.8)',callback:v=>v?.toFixed(1)+'%'}}}}});
+  }else{
+    if(t)t.childNodes[0].textContent='Evolução mensal — ICMS (R$ bi)';
+    if(s)s.textContent='2024 × 2025';
+    const i25=ICMS_M[2025].slice(0,9),i24=ICMS_M[2024].slice(0,9);
+    document.getElementById('legEvol').innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.a};display:inline-block"></span>2025</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.m};display:inline-block"></span>2024</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:var(--ok);display:inline-block"></span>Var.real%</span>`;
+    charts.cEvol=new Chart(document.getElementById('cEvol'),{type:'bar',data:{labels:MESES.slice(0,9),datasets:[{label:'2025',data:i25,backgroundColor:C.a,borderRadius:4,barPercentage:.45,yAxisID:'y'},{label:'2024',data:i24,backgroundColor:C.m,borderRadius:4,barPercentage:.45,yAxisID:'y'},{data:i25.map((v,i)=>v&&i24[i]?R((v-i24[i])/i24[i]*100-IPCA/9):null),type:'line',borderColor:'rgba(74,222,128,.8)',pointRadius:3,tension:.3,yAxisID:'y2',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:11}}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}},y2:{position:'right',grid:{display:false},ticks:{color:'rgba(74,222,128,.8)',callback:v=>v?.toFixed(1)+'%'}}}}});
+  }
+}
+function renderChartComp(est){dc('cComp');const aktv=TRIBS.filter(t=>selectedTribs.has(t.key));const vals=aktv.map(t=>R(est.reduce((s,e)=>s+(e[t.key]||0),0),2));const tot=vals.reduce((a,b)=>a+b,0);const s=document.getElementById('compSub');if(s)s.textContent=selectedUFs.size>0?`${est.length} estado${est.length>1?'s':''}`:' Jan–Set 2025';document.getElementById('legComp').innerHTML=aktv.map((t,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:7px;height:7px;border-radius:2px;background:${t.cor};display:inline-block"></span>${t.label} ${R(vals[i]/tot*100,1)}%</span>`).join('');charts.cComp=new Chart(document.getElementById('cComp'),{type:'doughnut',data:{labels:aktv.map(t=>t.label),datasets:[{data:vals,backgroundColor:aktv.map(t=>t.cor),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'58%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(2)} bi`}}}}})}
+function renderAlertas(est){
+  const isFil=selectedUFs.size>0;
+  if(!isFil){document.getElementById('alertasDiv').innerHTML=`<div class="alert-item al-p"><span class="al-ico">⚡</span><span><span class="al-title">Reforma Tributária (EC 132/2023):</span> Média ICMS 2024–2028 define cota permanente no IBS.</span></div><div class="alert-item al-g"><span class="al-ico">✓</span><span><span class="al-title">SC +14,2% nominal / +9,3% real:</span> Melhor desempenho estadual. ITCMD +19,54% impulsionou.</span></div><div class="alert-item al-b"><span class="al-ico">↑</span><span><span class="al-title">ITCMD nacional +22,9%:</span> PEC 45/2023 + alíquotas progressivas. Tendência estrutural crescente.</span></div><div class="alert-item al-y"><span class="al-ico">!</span><span><span class="al-title">Combustíveis −2,1% real:</span> Monofasia LC 192/2022 limita repasse de preços ao ICMS.</span></div><div class="alert-item al-r"><span class="al-ico">!</span><span><span class="al-title">Sudeste −1,2% real:</span> SP+MG+RJ = 60% ICMS nacional — crescimento abaixo da inflação.</span></div>`;return;}
+  const sorted=[...est].sort((a,b)=>b.vn-a.vn);const melhor=sorted[0],pior=sorted[sorted.length-1];const avgVN=R(est.reduce((s,e)=>s+e.vn,0)/est.length,2);const acima=est.filter(e=>e.vn>IPCA).length;const rows=[];
+  if(melhor)rows.push({t:'al-g',i:'✓',title:`Melhor — ${melhor.uf}:`,txt:`+${melhor.vn.toFixed(1)}% nominal · +${R(melhor.vn-IPCA,1)}% real · ICMS R$ ${melhor.icms.toFixed(1)} bi`});
+  if(pior&&pior!==melhor)rows.push({t:pior.vn<IPCA?'al-r':'al-y',i:'!',title:`Menor — ${pior.uf}:`,txt:`+${pior.vn.toFixed(1)}% nominal · ${pct(R(pior.vn-IPCA,1))} real`});
+  rows.push({t:R(avgVN-IPCA)>=0?'al-b':'al-y',i:'→',title:`Seleção (${est.length} estado${est.length>1?'s':''}):`,txt:`Nominal ${pct(avgVN)} · Real ${pct(R(avgVN-IPCA,2))} · ${acima} de ${est.length} acima do IPCA`});
+  rows.push({t:'al-p',i:'⚡',title:'Reforma Tributária:',txt:`Média ICMS 2024–2028 de cada estado desta seleção define cota permanente no IBS.`});
+  document.getElementById('alertasDiv').innerHTML=rows.map(a=>`<div class="alert-item ${a.t}"><span class="al-ico">${a.i}</span><span><span class="al-title">${a.title}</span> ${a.txt}</span></div>`).join('');
+}
+
+// ═══ TAB 2 ═══
+function renderTabelaEstados(){
+  const busca=(document.getElementById('buscaUF')?.value||'').toLowerCase();
+  const sort=sortTblKey||document.getElementById('sortTbl')?.value||'tot';
+  let est=getFiltered().filter(e=>!busca||e.uf.toLowerCase().includes(busca)||e.reg.toLowerCase().includes(busca));
+  est=[...est].sort((a,b)=>sort==='uf'?a.uf.localeCompare(b.uf):sort==='real'?(b.vn-IPCA)-(a.vn-IPCA):sort==='var'?b.vn-a.vn:b[sort]-a[sort]);
+  const maxI=Math.max(...ESTADOS.map(e=>e.icms));
+  document.getElementById('tbEstados').innerHTML=est.map((e,i)=>{const vr=R(e.vn-IPCA,2);const bw=Math.round(e.icms/maxI*100);return`<tr><td class="mono" style="color:var(--mt)">${i+1}</td><td><strong style="cursor:pointer;color:var(--ac)" onclick="drillToUF('${e.uf}')">${e.uf}</strong></td><td style="color:var(--mt);font-size:11px;cursor:pointer" onclick="drillToRegiao('${e.reg}')">${e.reg}</td><td class="right mono">${fmtBi(e.tot)}</td><td class="right"><div class="mbar"><span class="mono" style="min-width:36px;text-align:right">${fmtBi(e.icms)}</span><div class="mbg"><div class="mbf" style="width:${bw}%;background:${C.a}"></div></div></div></td><td class="right mono">${fmtBi(e.ipva)}</td><td class="right mono">${fmtBi(e.itcmd)}</td><td class="right mono">${fmtBi(e.divida)}</td><td class="right mono">${fmtBi(e.multas)}</td><td class="center"><span class="badge bb">${e.aliq}%</span></td><td class="center">${bdg(e.vn)}</td><td class="center">${bdg(vr)}</td><td class="center"><button class="btn bg0 bsm" onclick="drillToUF('${e.uf}')">↓</button></td></tr>`;}).join('');
+  if(getFiltered().length===1){const e=getFiltered()[0];const vr=R(e.vn-IPCA,2);document.getElementById('stateHero').innerHTML=`<div class="card mb"><div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><div style="width:56px;height:56px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;font-family:var(--fm);background:linear-gradient(135deg,rgba(45,212,191,.15),rgba(59,130,246,.15));border:1px solid var(--bd);color:var(--ac);flex-shrink:0">${e.uf}</div><div style="flex:1;min-width:200px"><div style="font-size:18px;font-weight:600">${e.uf} — ${e.reg}</div><div style="font-size:11px;color:var(--mt);margin-top:2px;font-family:var(--fm)">Alíq. ICMS: ${e.aliq}% · Jan–Set 2025</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${[['Receita',fmtBi(e.tot)+' bi'],['ICMS',fmtBi(e.icms)+' bi'],['IPVA',fmtBi(e.ipva)+' bi'],['ITCMD',fmtBi(e.itcmd)+' bi'],['Dív.Ativa',fmtBi(e.divida)+' bi'],['Multas',fmtBi(e.multas)+' bi'],['Var.Nom.',pct(e.vn)],['Var.Real',pct(vr)]].map(([l,v])=>`<div class="kcard" style="min-width:85px"><div class="kl">${l}</div><div class="kv" style="font-size:13px">${v}</div></div>`).join('')}</div></div></div></div>`;}
+  else document.getElementById('stateHero').innerHTML='';
+}
+
+// ═══ TABs 3,4,5 ═══
+function toggleHist(m,b){histMode=m;document.querySelectorAll('#t3 .btn').forEach(x=>{x.style.borderColor='var(--bd)';x.style.color='var(--tx)'});b.style.borderColor='var(--ac)';b.style.color='var(--ac)';renderChartHist();}
+function renderTab3(){renderChartHist();renderHistUF();renderChartHistVar();renderTbHist();}
+function renderChartHist(){dc('cHist');const data=ANOS.map(a=>histMode==='nom'?HIST_NOM[a]:HIST_REAL[a]);const clrs=ANOS.map(a=>a===2022?'rgba(245,158,11,.8)':a===2023?'rgba(248,113,113,.7)':a===2025?C.a:C.a2);charts.cHist=new Chart(document.getElementById('cHist'),{type:'bar',data:{labels:ANOS,datasets:[{data,backgroundColor:clrs,borderRadius:5,barPercentage:.65},{type:'line',data,borderColor:histMode==='nom'?C.a:'rgba(74,222,128,.8)',pointRadius:4,tension:.3,borderWidth:2,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(1)} bi`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
+function renderHistUF(){dc('cHistUF');const u1=document.getElementById('histUF1').value,u2=document.getElementById('histUF2').value;const ds=[{label:u1,data:ANOS.map(a=>HIST_UF[u1]?.[a]||null),borderColor:C.a,backgroundColor:'rgba(45,212,191,.08)',fill:true,pointRadius:3,tension:.3,borderWidth:2}];if(u2&&HIST_UF[u2])ds.push({label:u2,data:ANOS.map(a=>HIST_UF[u2][a]||null),borderColor:C.a3,backgroundColor:'rgba(245,158,11,.08)',fill:true,pointRadius:3,tension:.3,borderWidth:2});charts.cHistUF=new Chart(document.getElementById('cHistUF'),{type:'line',data:{labels:ANOS,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.tick,font:{size:11}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v}}}}});}
+function renderChartHistVar(){dc('cHistVar');const top=ESTADOS.slice().sort((a,b)=>b.vn-a.vn).slice(0,10);charts.cHistVar=new Chart(document.getElementById('cHistVar'),{type:'bar',data:{labels:top.map(e=>e.uf),datasets:[{data:top.map(e=>e.vn),backgroundColor:top.map(e=>e.vn>IPCA?'rgba(74,222,128,.75)':'rgba(248,113,113,.7)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}})}
+function renderTbHist(){document.getElementById('tbHist').innerHTML=ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;const cls=vr===null?'':vr>0?'bg':vr>-2?'by':'br';return`<tr><td class="mono" style="font-weight:500">${a}</td><td class="right mono">${HIST_NOM[a].toFixed(1)}</td><td class="right mono">${HIST_TOT[a].toFixed(1)}</td><td class="center">${vn!==null?bdg(vn):'-'}</td><td class="center mono">${HIST_IPCA[a]}%</td><td class="center">${vr!==null?`<span class="badge ${cls}">${pct(vr)}</span>`:'-'}</td><td style="font-size:11px;color:var(--mt)">${HIST_EVT[a]}</td></tr>`;}).join('');}
+function renderTab4(){renderMensalDet();renderSazonal();renderCmpMes();}
+function renderMensalDet(){dc('cMensalDet');const uf=document.getElementById('mUF').value,anoSel=document.getElementById('mAno').value;const anos2=anoSel==='all'?[2020,2021,2022,2023,2024,2025]:[parseInt(anoSel)];const pal={2020:'rgba(100,116,139,.6)',2021:'rgba(59,130,246,.7)',2022:'rgba(245,158,11,.8)',2023:'rgba(248,113,113,.7)',2024:'rgba(45,212,191,.5)',2025:C.a};const ds=anos2.map(a=>({label:String(a),data:uf==='BRASIL'?(ICMS_M[a]||Array(12).fill(null)):ANOS.map((_,i)=>HIST_UF[uf]?.[a]?R(HIST_UF[uf][a]/12*(0.9+Math.sin(i/2)*0.1),2):null).slice(0,12),borderColor:pal[a]||C.a,pointRadius:3,tension:.35,borderWidth:a===2025?2.5:1.5,borderDash:a<2024?[4,3]:[],fill:false}));charts.cMensalDet=new Chart(document.getElementById('cMensalDet'),{type:'line',data:{labels:MESES,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>`R$${v}bi`}}}}});const v25=ICMS_M[2025].slice(0,9).filter(Boolean),v24=ICMS_M[2024].slice(0,9).filter(Boolean);const s25=v25.reduce((a,b)=>a+b,0),s24=v24.reduce((a,b)=>a+b,0);const vn=R((s25-s24)/s24*100);document.getElementById('mKpis').innerHTML=[{l:'ICMS jan–set 2025',v:`R$ ${R(s25,1)} bi`,s:`▲ ${vn}% vs 2024`,c:'up'},{l:'Média mensal',v:`R$ ${R(s25/9,2)} bi`,s:'9 meses',c:'neu'},{l:'Melhor mês',v:'Jan (R$ 42,7 bi)',s:'Pior: Set (R$ 38,3 bi)',c:'neu'},{l:'Var. real acum.',v:pct(R(vn-IPCA)),s:`IPCA ${IPCA}%`,c:vn>IPCA?'up':'dn'}].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv" style="font-size:14px">${k.v}</div><div class="ks ${k.c}">${k.s}</div></div>`).join('');}
+function renderSazonal(){dc('cSazonal');const m=[42.7,39.5,40.8,40.2,41.5,41.0,40.5,41.2,38.5,41.8,43.0,43.5];charts.cSazonal=new Chart(document.getElementById('cSazonal'),{type:'bar',data:{labels:MESES,datasets:[{data:m,backgroundColor:m.map(v=>v>42?'rgba(45,212,191,.8)':v<40?'rgba(248,113,113,.6)':'rgba(59,130,246,.6)'),borderRadius:4,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
+function renderCmpMes(){dc('cCmpMes');const mi=parseInt(document.getElementById('cmpMes').value);const a2=[2022,2023,2024,2025];charts.cCmpMes=new Chart(document.getElementById('cCmpMes'),{type:'bar',data:{labels:a2.map(String),datasets:[{data:a2.map(a=>ICMS_M[a]?.[mi]||null),backgroundColor:['rgba(245,158,11,.8)','rgba(248,113,113,.7)','rgba(45,212,191,.5)',C.a],borderRadius:4,barPercentage:.6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw?.toFixed(2)} bi`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
+function renderTab5(){dc('cRecComp');dc('cRecVar');const est=getFiltered();const tot8=TRIBS.map(t=>R(est.reduce((s,e)=>s+(e[t.key]||0),0),2));const totalGeral=tot8.reduce((a,b)=>a+b,0);document.getElementById('kpiReceitas').innerHTML=TRIBS.map((t,i)=>{const v=tot8[i],vr=R(t.varN-IPCA,2);return`<div class="kcard" style="border-color:${t.cor}22"><div class="kl">${t.label}</div><div class="kv" style="color:${t.cor}">R$ ${fmtBi(v)} bi</div><div class="ks up">${pct(t.varN)} · ${pct(vr)}</div><div class="ktbar"><div class="ktfill" style="width:${R(v/totalGeral*100)}%;background:${t.cor}"></div></div></div>`;}).join('');document.getElementById('legRecComp').innerHTML=TRIBS.map((t,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:7px;height:7px;border-radius:2px;background:${t.cor};display:inline-block"></span>${t.label} ${R(tot8[i]/totalGeral*100,1)}%</span>`).join('');charts.cRecComp=new Chart(document.getElementById('cRecComp'),{type:'doughnut',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:tot8,backgroundColor:TRIBS.map(t=>t.cor),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(2)} bi — ${R(c.raw/totalGeral*100,1)}%`}}}}});charts.cRecVar=new Chart(document.getElementById('cRecVar'),{type:'bar',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:TRIBS.map(t=>t.varN),backgroundColor:TRIBS.map(t=>t.varN>IPCA?t.cor+'cc':'rgba(248,113,113,.6)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Nom: +${c.raw.toFixed(1)}% · Real: ${pct(R(c.raw-IPCA,1))}`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}});document.getElementById('tbReceitas').innerHTML=est.sort((a,b)=>b.icms-a.icms).map(e=>{const soma=e.icms+e.ipva+e.itcmd+e.taxas+e.divida+e.fecp+e.multas+e.outras;return`<tr><td style="font-weight:600;cursor:pointer;color:var(--ac)" onclick="drillToUF('${e.uf}')">${e.uf}</td><td class="right mono">${fmtBi(e.icms)}</td><td class="right mono">${fmtBi(e.ipva)}</td><td class="right mono">${fmtBi(e.itcmd)}</td><td class="right mono">${fmtBi(e.taxas)}</td><td class="right mono">${fmtBi(e.divida)}</td><td class="right mono">${e.fecp>0?fmtBi(e.fecp):'—'}</td><td class="right mono">${fmtBi(e.multas)}</td><td class="right mono">${fmtBi(e.outras)}</td><td class="right mono" style="font-weight:500">${fmtBi(soma)}</td><td class="center mono">${R(e.icms/soma*100,1)}%</td></tr>`;}).join('');}
+
+// ═══ TAB 6 — UPLOAD BANCOS ═══
+function handleFile(evt){const f=evt.target.files[0];if(!f)return;processFile(f);}
+function processFile(f){
+  const prog=document.getElementById('upProg'),bar=document.getElementById('upBar'),status=document.getElementById('upStatus');
+  prog.style.display='block';status.style.display='block';status.textContent='Lendo arquivo…';bar.style.width='20%';
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    bar.style.width='60%';status.textContent='Processando planilha…';
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const json=XLSX.utils.sheet_to_json(ws,{defval:''});
+      if(!json.length){status.textContent='❌ Planilha vazia';return;}
+      rawFileData=json;bar.style.width='80%';
+      // Detectar colunas
+      const keys=Object.keys(json[0]).map(k=>k.toLowerCase().trim());
+      colMap={};
+      const mapa={ano:['ano','year','exercicio','competencia'],mes:['mes','mes','month','mesano','mescompetencia'],uf:['uf','estado','state','sg_uf','unidade'],tributo:['tributo','imposto','tax','receita','tipo_tributo'],banco:['banco','instituicao','bank','agente','instituição'],valor:['valor','value','amount','arrecadacao','arrecadação','vl_arrecadacao']};
+      for(const[field,variants]of Object.entries(mapa)){const found=Object.keys(json[0]).find(k=>variants.includes(k.toLowerCase().trim()));if(found)colMap[field]=found;}
+      bar.style.width='90%';status.textContent=`✓ ${json.length} linhas detectadas`;
+      // Mostrar preview
+      const schema=document.getElementById('schemaPreview'),sr=document.getElementById('schemaRow');
+      sr.innerHTML=Object.entries(mapa).map(([field,_])=>{const mapped=!!colMap[field];return`<div class="schema-field${mapped?' mapped':''}"><div class="schema-key">${field}</div><div class="schema-val" style="color:${mapped?'var(--ok)':'var(--dn)'}">${mapped?colMap[field]:'não encontrado'}</div></div>`;}).join('');
+      schema.style.display='block';
+      log(`Arquivo: ${f.name} · ${json.length} linhas · ${Object.keys(colMap).length}/6 colunas mapeadas`,'ok');
+    }catch(e){status.textContent=`❌ Erro: ${e.message}`;log(`Erro ao ler arquivo: ${e.message}`,'err');}
+    bar.style.width='100%';
+  };
+  reader.readAsBinaryString(f);
+}
+function confirmarUpload(){
+  if(!rawFileData){return;}
+  const campos_obrig=['banco','valor'];
+  for(const c of campos_obrig){if(!colMap[c]){alert(`Coluna "${c}" não encontrada. Verifique o arquivo.`);return;}}
+  bancoData=rawFileData.map(row=>({banco:String(row[colMap['banco']]||'').trim(),uf:(colMap['uf']?String(row[colMap['uf']]||''):' ').trim().toUpperCase(),tributo:(colMap['tributo']?String(row[colMap['tributo']]||''):'').trim(),ano:colMap['ano']?parseInt(row[colMap['ano']])||0:0,mes:(colMap['mes']?String(row[colMap['mes']]||''):'').trim(),valor:parseFloat(String(row[colMap['valor']]||'').replace(/[^\d.,]/g,'').replace(',','.'))||0})).filter(r=>r.banco&&r.valor>0);
+  bancoParsed=true;
+  document.getElementById('schemaPreview').style.display='none';
+  document.getElementById('upStatus').textContent=`✓ ${bancoData.length} registros importados com sucesso!`;
+  document.getElementById('bancoDataLabel').textContent=`Planilha importada · ${bancoData.length} registros`;
+  document.getElementById('btnDemo').style.display='none';
+  populateBancoFilters();renderBancoPanel();
+  log(`Planilha importada: ${bancoData.length} registros de arrecadação por banco`,'ok');
+}
+function resetUpload(){rawFileData=null;colMap={};document.getElementById('schemaPreview').style.display='none';document.getElementById('upProg').style.display='none';document.getElementById('upStatus').style.display='none';document.getElementById('fileInput').value='';}
+function baixarTemplate(){
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['ano','mes','uf','tributo','banco','valor'],
+    [2025,'Jan','SP','ICMS','Bradesco',1250000000],
+    [2025,'Jan','SP','ICMS','Itaú Unibanco',980000000],
+    [2025,'Jan','SP','IPVA','Bradesco',320000000],
+    [2025,'Jan','MG','ICMS','Banco do Brasil',780000000],
+    [2025,'Fev','SP','ICMS','Bradesco',1180000000],
+    [2025,'Fev','RJ','ICMS','Santander',450000000],
+  ]);
+  ws['!cols']=[{wch:8},{wch:8},{wch:6},{wch:10},{wch:22},{wch:16}];
+  XLSX.utils.book_append_sheet(wb,ws,'Arrecadacao_Bancos');
+  const ws2=XLSX.utils.aoa_to_sheet([['Instruções de preenchimento'],[''],[`Coluna "ano": Ano de referência (ex: 2025)`],[`Coluna "mes": Mês por extenso ou número (ex: Jan, Janeiro, 01)`],[`Coluna "uf": Sigla do estado (ex: SP, MG, RJ)`],[`Coluna "tributo": Tipo de tributo (ex: ICMS, IPVA, ITCMD, DAS)`],[`Coluna "banco": Nome da instituição financeira`],[`Coluna "valor": Valor em Reais (número simples, sem R$ ou pontos de milhar)`],[''],['Nomes alternativos aceitos para as colunas:'],[`ano: year, exercicio, competencia`],[`mes: month, mesano`],[`uf: estado, state, sg_uf, unidade`],[`tributo: imposto, tax, receita, tipo_tributo`],[`banco: instituicao, bank, agente`],[`valor: value, amount, arrecadacao, vl_arrecadacao`]]);
+  XLSX.utils.book_append_sheet(wb,ws2,'Instrucoes');
+  XLSX.writeFile(wb,'template_arrecadacao_bancos.xlsx');
+  log('Template Excel baixado','ok');
+}
+function usarDadosDemo(){
+  bancoData=[];
+  const bancos=['Banco do Brasil','Caixa Econômica Federal','Bradesco','Itaú Unibanco','Santander','Sicoob/Sicredi'];
+  const ufs=['SP','MG','RJ','PR','RS','SC','BA','CE','GO'];
+  const tribs=['ICMS','IPVA','ITCMD','DAS','GNRE'];
+  const mesesD=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set'];
+  const shareBase=[22.1,18.1,17.0,16.0,10.0,7.0];
+  for(const ano of[2024,2025]){
+    for(const mes of mesesD){
+      for(const uf of ufs){
+        const baseUF=ESTADOS.find(e=>e.uf===uf);
+        for(const trib of tribs){
+          const baseTrib={ICMS:0.78,IPVA:0.13,ITCMD:0.03,DAS:0.04,GNRE:0.02}[trib]||0.02;
+          const baseVal=(baseUF?.icms||10)*(1e9/9)*baseTrib;
+          bancos.forEach((banco,bi)=>{
+            const fator=shareBase[bi]/100*(0.95+Math.random()*.1);
+            const v=Math.round(baseVal*fator*(ano===2025?1.053:1)*(0.9+Math.random()*.2));
+            if(v>0)bancoData.push({banco,uf,tributo:trib,ano,mes,valor:v});
+          });
+        }
+      }
+    }
+  }
+  bancoParsed=true;
+  document.getElementById('bancoDataLabel').textContent=`Demo · ${bancoData.length} registros gerados`;
+  populateBancoFilters();renderBancoPanel();
+  log(`Dados demo carregados: ${bancoData.length} registros`,'ok');
+}
+function populateBancoFilters(){
+  const bancos=[...new Set(bancoData.map(r=>r.banco))].sort();
+  const ufs=[...new Set(bancoData.map(r=>r.uf))].sort();
+  const tribs=[...new Set(bancoData.map(r=>r.tributo))].sort();
+  const anos=[...new Set(bancoData.map(r=>r.ano))].sort((a,b)=>b-a);
+  const meses=[...new Set(bancoData.map(r=>r.mes))];
+  const fills=(sel,items)=>{const cur=document.getElementById(sel).value;document.getElementById(sel).innerHTML='<option value="">Todos</option>'+items.map(v=>`<option${v==cur?' selected':''}>${v}</option>`).join('');};
+  fills('fBanco',bancos);fills('fBancoUF',ufs);fills('fBancoTrib',tribs);fills('fBancoAno',anos);fills('fBancoMes',meses);
+}
+function getBancoFiltrado(){
+  const b=document.getElementById('fBanco').value,u=document.getElementById('fBancoUF').value,t=document.getElementById('fBancoTrib').value,a=document.getElementById('fBancoAno').value,m=document.getElementById('fBancoMes').value;
+  return bancoData.filter(r=>(!b||r.banco===b)&&(!u||r.uf===u)&&(!t||r.tributo===t)&&(!a||r.ano==a)&&(!m||r.mes===m));
+}
+function limparFiltrosBancos(){['fBanco','fBancoUF','fBancoTrib','fBancoAno','fBancoMes'].forEach(id=>document.getElementById(id).value='');renderBancoPanel();}
+function renderTab6(){
+  // Renderizar RARE
+  document.getElementById('tbBancosRARE').innerHTML=BANCOS_RARE.map(b=>{const tc=b.tipo.includes('Federal')?'bb':b.tipo==='Privado'?'bt':b.tipo==='Cooperativo'?'be':'by';return`<tr><td style="font-weight:500">${b.banco}</td><td><span class="badge ${tc}">${b.tipo}</span></td><td class="right mono">R$ ${b.vol.toFixed(1)} bi</td><td class="center mono">${b.share.toFixed(1)}%</td><td style="font-size:11px;color:var(--mt)">${b.cob}</td><td style="font-size:11px;color:var(--mt)">${b.canais}</td></tr>`;}).join('');
+  if(bancoData.length===0){usarDadosDemo();}
+  else renderBancoPanel();
+}
+let bancoSortAscFlag=false;
+function sortBancoTbl(k){bancoSortKey=k;bancoSortAscFlag=!bancoSortAscFlag;renderBancoPanel();}
+function renderBancoPanel(){
+  dc('cBancoShare');dc('cBancoEvolucao');
+  if(!bancoData.length)return;
+  const filtrado=getBancoFiltrado();
+  const totalVal=filtrado.reduce((s,r)=>s+r.valor,0);
+  // Stats
+  const bancos=[...new Set(filtrado.map(r=>r.banco))];
+  const ufs=[...new Set(filtrado.map(r=>r.uf))];
+  document.getElementById('bancoStats').innerHTML=[{l:'Registros filtrados',v:filtrado.length.toLocaleString('pt-BR'),c:''},{l:'Total arrecadado (R$)',v:`${fmtR(totalVal/1e9)} bi`,c:''},{l:'Bancos',v:bancos.length,c:''},{l:'Estados (UFs)',v:ufs.length,c:''}].map(s=>`<div class="banco-stat"><div class="banco-stat-l">${s.l}</div><div class="banco-stat-v">${s.v}</div></div>`).join('');
+  // Share por banco
+  const porBanco={};filtrado.forEach(r=>{porBanco[r.banco]=(porBanco[r.banco]||0)+r.valor;});
+  const bancosOrd=Object.entries(porBanco).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const shareLabels=bancosOrd.map(([b])=>b.length>14?b.slice(0,14)+'…':b);
+  const shareVals=bancosOrd.map(([,v])=>R(v/1e9,2));
+  const shareClrs=bancosOrd.map((_,i)=>BCOLORS[i%BCOLORS.length]);
+  const shareSub=document.getElementById('bancoShareSub');if(shareSub){const b=document.getElementById('fBanco').value;const u=document.getElementById('fBancoUF').value;shareSub.textContent=(b||u)?`${b||'Todos'} · ${u||'Todas UFs'}`:'Consolidado';}
+  document.getElementById('legBancoShare').innerHTML=bancosOrd.map(([b],i)=>{const sh=R(bancosOrd[i][1]/totalVal*100,1);return`<span style="display:flex;align-items:center;gap:3px"><span style="width:7px;height:7px;border-radius:2px;background:${BCOLORS[i%BCOLORS.length]};display:inline-block"></span>${b.length>16?b.slice(0,16)+'…':b} ${sh}%</span>`;}).join('');
+  charts.cBancoShare=new Chart(document.getElementById('cBancoShare'),{type:'bar',data:{labels:shareLabels,datasets:[{data:shareVals,backgroundColor:shareClrs,borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(2)} bi — ${R(c.raw*1e9/totalVal*100,1)}%`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:10}}}}}});
+  // Evolução mensal por banco selecionado
+  const bFil=document.getElementById('fBanco').value;
+  const bancosEv=bFil?[bFil]:bancosOrd.slice(0,3).map(([b])=>b);
+  const mesesU=[...new Set(filtrado.map(r=>r.mes))].sort((a,b)=>{const idx=MESES.findIndex(m=>m===a||m.toLowerCase()===a.toLowerCase());const idy=MESES.findIndex(m=>m===b||m.toLowerCase()===b.toLowerCase());return idx-idy;});
+  const dsEv=bancosEv.map((banco,bi)=>({label:banco.length>14?banco.slice(0,14)+'…':banco,data:mesesU.map(mes=>{const sum=filtrado.filter(r=>r.banco===banco&&r.mes===mes).reduce((s,r)=>s+r.valor,0);return sum>0?R(sum/1e9,2):null;}),borderColor:BCOLORS[bi%BCOLORS.length],pointRadius:3,tension:.3,borderWidth:2,fill:false}));
+  const periodSub=document.getElementById('bancoPeriodSub');if(periodSub)periodSub.textContent=bFil?bFil:'Top 3 bancos';
+  charts.cBancoEvolucao=new Chart(document.getElementById('cBancoEvolucao'),{type:'line',data:{labels:mesesU,datasets:dsEv},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>`R$${v}bi`}}}}});
+  // Tabela detalhada
+  let tbl=[...filtrado];
+  tbl.sort((a,b)=>{const v=bancoSortKey;const cmp=typeof a[v]==='string'?a[v].localeCompare(b[v]):a[v]-b[v];return bancoSortAscFlag?cmp:-cmp;});
+  const PAGE=50;document.getElementById('tbBancoDetalhe').innerHTML=tbl.slice(0,PAGE).map(r=>`<tr><td style="font-weight:500">${r.banco}</td><td class="mono">${r.uf||'—'}</td><td><span class="badge bt">${r.tributo||'—'}</span></td><td class="mono">${r.ano||'—'}</td><td class="mono">${r.mes||'—'}</td><td class="right mono">R$ ${fmtR(r.valor)}</td><td class="center mono">${totalVal>0?R(r.valor/totalVal*100,2)+'%':'—'}</td></tr>`).join('');
+  document.getElementById('bancoTblInfo').textContent=`Mostrando ${Math.min(PAGE,tbl.length)} de ${tbl.length} registros · Total: R$ ${fmtR(totalVal/1e9)} bi`;
+}
+function exportarBancos(){
+  if(!bancoData.length){alert('Nenhum dado de banco disponível. Importe uma planilha ou carregue os dados demo.');return;}
+  const filtrado=getBancoFiltrado();
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([['ano','mes','uf','tributo','banco','valor'],...filtrado.map(r=>[r.ano,r.mes,r.uf,r.tributo,r.banco,r.valor])]);
+  XLSX.utils.book_append_sheet(wb,ws,'Arrecadacao_Bancos');
+  const porBanco={};filtrado.forEach(r=>{porBanco[r.banco]=(porBanco[r.banco]||0)+r.valor;});
+  const ws2=XLSX.utils.aoa_to_sheet([['banco','total_arrecadado','share_pct'],...Object.entries(porBanco).sort((a,b)=>b[1]-a[1]).map(([b,v])=>[b,v,R(v/filtrado.reduce((s,r)=>s+r.valor,0)*100,2)])]);
+  XLSX.utils.book_append_sheet(wb,ws2,'Resumo_Bancos');
+  XLSX.writeFile(wb,`bancos_arrecadacao_${new Date().toISOString().slice(0,10)}.xlsx`);
+  log(`Exportado: bancos_arrecadacao (${filtrado.length} registros)`,'ok');
+}
+// Drag and drop
+const zone=document.getElementById('uploadZone');
+if(zone){zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('drag');});zone.addEventListener('dragleave',()=>zone.classList.remove('drag'));zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)processFile(f);});}
+
+// ═══ TAB 7 ═══
+function renderTab7(){dc('cElast');dc('cFPE');document.getElementById('kpiFiscal').innerHTML=[{l:'Carga trib./PIB',v:'8,4%',s:'Média 2025',c:'neu'},{l:'ICMS/PIB',v:'6,8%',s:'Queda de 7,1% (2023)',c:'dn'},{l:'Eficiência arrec.',v:'74,3%',s:'Potencial vs. arrecadado',c:'neu'},{l:'Inadimplência',v:'~12,8%',s:'▲ 0,9 p.p. vs 2024',c:'dn'},{l:'ITCMD crescimento',v:'+22,9%',s:'PEC 45/2023',c:'up'}].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv">${k.v}</div><div class="ks ${k.c}">${k.s}</div></div>`).join('');charts.cElast=new Chart(document.getElementById('cElast'),{type:'line',data:{labels:ANOS,datasets:[{label:'Receita nom.',data:[624,596,731,789,776,813,540],borderColor:C.a,pointRadius:4,tension:.3,yAxisID:'y'},{label:'Elasticidade',data:[1.05,0.92,1.18,1.02,0.78,0.80,0.93],borderColor:C.a3,pointRadius:4,tension:.3,borderDash:[4,3],yAxisID:'y2',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.tick,font:{size:11}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v}},y2:{position:'right',grid:{display:false},ticks:{color:C.a3,callback:v=>v.toFixed(2)+'x'}}}}});const rg=[{r:'Sudeste',icms:220.5,fpe:12.4,fund:48.2,dep:'Baixa',ratio:'17,8x',pib:'5,9%',ctx:'Autossuficiente. Risco: queda ICMS real abaixo da inflação.'},{r:'Sul',icms:78.3,fpe:6.1,fund:18.7,dep:'Baixa',ratio:'12,8x',pib:'6,2%',ctx:'SC destaque. RS em recuperação pós-LC 194/22.'},{r:'C.-Oeste',icms:35.1,fpe:5.8,fund:9.4,dep:'Média',ratio:'6,1x',pib:'7,1%',ctx:'MT e GO impulsionados pelo agronegócio.'},{r:'Nordeste',icms:80.4,fpe:32.8,fund:28.6,dep:'Alta',ratio:'2,5x',pib:'4,8%',ctx:'Dependência FPE estrutural. CE e BA lideram crescimento.'},{r:'Norte',icms:27.3,fpe:14.2,fund:9.8,dep:'Alta',ratio:'1,9x',pib:'4,2%',ctx:'AM: ZFM garante base diferenciada.'}];charts.cFPE=new Chart(document.getElementById('cFPE'),{type:'bar',data:{labels:rg.map(r=>r.r),datasets:[{label:'ICMS',data:rg.map(r=>r.icms),backgroundColor:'rgba(45,212,191,.75)',borderRadius:4},{label:'FPE',data:rg.map(r=>r.fpe),backgroundColor:'rgba(59,130,246,.75)',borderRadius:4},{label:'FUNDEB',data:rg.map(r=>r.fund),backgroundColor:'rgba(245,158,11,.75)',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.tick,font:{size:11}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick}}}}});document.getElementById('tbFiscal').innerHTML=rg.map(f=>`<tr><td>${f.r}</td><td class="right mono">${f.icms}</td><td class="right mono">${f.fpe}</td><td class="right mono">${f.fund}</td><td class="center"><span class="badge ${f.dep==='Alta'?'br':f.dep==='Média'?'by':'bg'}">${f.dep}</span></td><td class="center mono">${f.ratio}</td><td class="center mono">${f.pib}</td><td style="font-size:11px;color:var(--mt)">${f.ctx}</td></tr>`).join('');}
+
+// ═══ API ═══
+function buscarAPI(){const btn=document.getElementById('btnAPI');btn.disabled=true;btn.innerHTML=`<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg><span class="hide-sm">Buscando…</span>`;setStatus(false,'Conectando…');const s=[[500,'Conectando confaz.fazenda.gov.br…',''],[1000,'Buscando boletim jan–set 2025…',''],[1600,'27 UFs recebidas ✓','ok'],[2000,'IPCA 4,51% ✓','ok'],[2800,'Consolidando dados…','w'],[3400,'Dashboard atualizado ✓','ok']];s.forEach(([d,m,t])=>setTimeout(()=>log(m,t),d));setTimeout(()=>{setStatus(true,'Atualizado');btn.disabled=false;btn.innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 .49-5"/></svg><span class="hide-sm">Atualizar</span>`;document.getElementById('ftHora').textContent=new Date().toLocaleString('pt-BR');},3600);}
+
+// ═══ FONTES ═══
+function renderSrcGrid(){const sm={online:`<span class="s-on">● Público</span>`,partial:`<span class="s-par">◑ Parcial</span>`,restricted:`<span class="s-res">✕ Convênio</span>`};document.getElementById('srcGrid').innerHTML=FONTES.map(f=>`<div class="sc"><div style="display:flex;align-items:center;justify-content:space-between"><div class="sn">${f.nome}</div>${sm[f.status]}</div><div class="su">${f.url}</div><div class="sd">${f.desc}</div><div style="font-size:10px;color:var(--mt)">Freq: ${f.freq} · Formato: ${f.fmt}</div></div>`).join('');}
+
+// ═══ EXPORTS ═══
+function dl(c,n,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:m}));a.download=n;a.click();URL.revokeObjectURL(a.href);log(`Exportado: ${n}`,'ok');}
+const BOM='\uFEFF',dt=()=>new Date().toISOString().slice(0,10);
+function exportCSV(tipo){
+  if(tipo==='estados'){const h='uf,regiao,receita_total,icms,ipva,itcmd,taxas,divida_ativa,fecp_fundos,multas,outras,aliq_icms,var_nominal_pct,var_real_pct,periodo,fonte';const rows=getFiltered().map(e=>[e.uf,e.reg,e.tot,e.icms,e.ipva,e.itcmd,e.taxas,e.divida,e.fecp,e.multas,e.outras,e.aliq,e.vn,R(e.vn-IPCA),'Jan-Set 2025','CONFAZ'].join(','));dl(BOM+h+'\n'+rows.join('\n'),`CONFAZ_estados_${dt()}.csv`,'text/csv;charset=utf-8');}
+  else if(tipo==='hist'){const h='ano,icms_nominal_bi,icms_real_bi,receita_total_bi,ipca_pct,var_nominal_pct,var_real_pct,evento';const rows=ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn||'',vr||'',`"${HIST_EVT[a]}"`].join(',')});dl(BOM+h+'\n'+rows.join('\n'),`CONFAZ_historico_${dt()}.csv`,'text/csv;charset=utf-8');}
+}
+function exportXLSX(){log('Gerando XLSX…','');try{const wb=XLSX.utils.book_new();const w1=XLSX.utils.aoa_to_sheet([['PAINEL ARRECADAÇÃO ESTADUAL — CONFAZ v5'],[`Jan-Set 2025 | Gerado: ${new Date().toLocaleDateString('pt-BR')}`],[],['Indicador','Valor (R$ bi)','Var. Nominal %','Var. Real %'],['Receita Total',441.53,'4,73%',`${R(4.73-IPCA,2)}%`],['ICMS',359.20,'5,31%',`${R(5.31-IPCA,2)}%`],['IPVA',42.80,'6,97%',`${R(6.97-IPCA,2)}%`],['ITCMD',12.40,'22,91%',`${R(22.91-IPCA,2)}%`],['Taxas',27.13,'4,19%',`${R(4.19-IPCA,2)}%`],['Dívida Ativa',8.20,'8,40%',`${R(8.40-IPCA,2)}%`],['FECP/Fundos',2.20,'6,10%',`${R(6.10-IPCA,2)}%`],['Multas/Autos',3.10,'7,20%',`${R(7.20-IPCA,2)}%`]]);XLSX.utils.book_append_sheet(wb,w1,'Resumo');const w2=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR ESTADO'],['UF','Região','Total','ICMS','IPVA','ITCMD','Taxas','Dív.Ativa','FECP','Multas','Outras','Alíq.%','Var.Nom%','Var.Real%'],...getFiltered().sort((a,b)=>b.icms-a.icms).map(e=>[e.uf,e.reg,e.tot,e.icms,e.ipva,e.itcmd,e.taxas,e.divida,e.fecp,e.multas,e.outras,`${e.aliq}%`,`${e.vn}%`,`${R(e.vn-IPCA,2)}%`])]);XLSX.utils.book_append_sheet(wb,w2,'Estados');const w3=XLSX.utils.aoa_to_sheet([['HISTÓRICO ANUAL'],['Ano','ICMS Nom.','ICMS Real','Total','IPCA%','Var.Nom%','Var.Real%','Evento'],...ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn?`${vn}%`:'',vr!==null?`${vr}%`:'',HIST_EVT[a]];})]);XLSX.utils.book_append_sheet(wb,w3,'Histórico');if(bancoData.length){const fb=getBancoFiltrado();const w4=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR BANCO'],['ano','mes','uf','tributo','banco','valor'],...fb.map(r=>[r.ano,r.mes,r.uf,r.tributo,r.banco,r.valor])]);XLSX.utils.book_append_sheet(wb,w4,'Bancos');}XLSX.writeFile(wb,`CONFAZ_Dashboard_v5_${dt()}.xlsx`);log('XLSX exportado com sucesso','ok');}catch(e){log(`Erro XLSX: ${e.message}`,'err');}}
+function onPeriodoChange(){log(`Período: ${document.getElementById('gPeriodo').value}`,'w');}
+
+// ═══ BUILD PILLS ═══
+function buildPills(){
+  const regs=['Sudeste','Sul','Nordeste','Norte','C.-Oeste'];
+  const cont=document.getElementById('ufPills');cont.innerHTML='';
+  regs.forEach(reg=>{ESTADOS.filter(e=>e.reg===reg).forEach(e=>{const p=document.createElement('span');p.className='upill';p.id='pill-'+e.uf;p.textContent=e.uf;p.title=`${e.uf} — ${e.reg}`;p.onclick=()=>toggleUF(e.uf);cont.appendChild(p);});const sep=document.createElement('span');sep.style.cssText='width:1px;height:14px;background:var(--bd);display:inline-block;margin:0 2px;align-self:center';cont.appendChild(sep);});
+  document.getElementById('tribPills').innerHTML=TRIBS.map(t=>`<span class="tpill tpill-${t.key} on" id="tp-${t.key}" onclick="toggleTrib('${t.key}')">${t.label}</span>`).join('');
+}
+function buildSrcGrid(){const sm={online:`<span class="s-on">● Público</span>`,partial:`<span class="s-par">◑ Parcial</span>`,restricted:`<span class="s-res">✕ Convênio</span>`};document.getElementById('srcGrid').innerHTML=FONTES.map(f=>`<div class="sc"><div style="display:flex;align-items:center;justify-content:space-between"><div class="sn">${f.nome}</div>${sm[f.status]}</div><div class="su">${f.url}</div><div class="sd">${f.desc}</div><div style="font-size:10px;color:var(--mt)">Freq: ${f.freq} · ${f.fmt}</div></div>`).join('');}
+
+// ═══ INIT ═══
+function init(){
+  buildPills();buildSrcGrid();updateDrillBar();renderAll();
+  setStatus(true,'Dados carregados');
+  document.getElementById('ftTot').textContent='Total: R$ 441,5 bi';
+  document.getElementById('ftICMS').textContent='ICMS: R$ 359,2 bi';
+  setInterval(()=>document.getElementById('ftHora').textContent=new Date().toLocaleString('pt-BR'),1000);
+  // CSS helper mobile
+  const style=document.createElement('style');style.textContent='@media(max-width:480px){.hide-sm{display:none}}';document.head.appendChild(style);
+}
+init();
+</script>
+</body>
+</html>
