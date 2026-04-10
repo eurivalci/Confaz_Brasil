@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
 <meta name="description" content="Painel CONFAZ — Arrecadação Estadual Brasileira">
 <meta name="theme-color" content="#0b0f1a">
-<title>Painel CONFAZ — Arrecadação Estadual</title>
+<title>Confaz-Brasil — Arrecadação Estadual & Municipal</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -331,8 +331,8 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
 <!-- TOPBAR -->
 <header class="topbar">
   <div class="brand">
-    <span class="btag">CONFAZ</span>
-    <span class="bname">Arrecadação Estadual</span>
+    <span class="btag">CONFAZ-BR</span>
+    <span class="bname">Arrecadação Estadual &amp; Municipal</span>
   </div>
   <div class="topbar-mid">
     <div style="display:flex;flex-direction:column;gap:2px">
@@ -353,6 +353,14 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
         <option value="var_real">Variação real %</option>
         <option value="part">Participação %</option>
       </select>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <span class="filter-label">Período ativo</span>
+      <div style="display:flex;align-items:center;gap:6px;background:var(--s2);border:1px solid var(--ac);border-radius:8px;padding:5px 10px">
+        <span style="width:7px;height:7px;border-radius:50%;background:var(--ac);flex-shrink:0"></span>
+        <span id="periodoBadge" style="font-family:var(--fm);font-size:11px;color:var(--ac);font-weight:500">Jan–Set/25</span>
+      </div>
+      <span id="periodoFonte" style="font-size:9px;color:var(--mt);font-family:var(--fm);white-space:nowrap">Boletim CONFAZ Jan–Set 2025</span>
     </div>
   </div>
   <div class="tright">
@@ -376,6 +384,8 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
   <button class="nav-tab" onclick="goTabMobile('t5',this)">💰 Todas Receitas</button>
   <button class="nav-tab" onclick="goTabMobile('t6',this)">🏦 Bancos (Upload)</button>
   <button class="nav-tab" onclick="goTabMobile('t7',this)">⚖️ Fiscal</button>
+  <button class="nav-tab" onclick="goTabMobile('t9',this)">🏙️ Municipal</button>
+  <button class="nav-tab" onclick="goTabMobile('t10',this)">🔍 Explorador</button>
   <button class="nav-tab" onclick="goTabMobile('t8',this)">⚙️ Integrações</button>
   <div style="margin-top:auto;padding-top:16px;border-top:1px solid var(--bd);margin-top:16px">
     <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:8px">
@@ -469,6 +479,8 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
   <button class="nav-tab" onclick="goTab('t5',this)">💰 Todas Receitas</button>
   <button class="nav-tab" onclick="goTab('t6',this)">🏦 Bancos</button>
   <button class="nav-tab" onclick="goTab('t7',this)">⚖️ Fiscal</button>
+  <button class="nav-tab" onclick="goTab('t9',this)">🏙️ Municipal</button>
+  <button class="nav-tab" onclick="goTab('t10',this)">🔍 Explorador</button>
   <button class="nav-tab" onclick="goTab('t8',this)">⚙️ Integrações</button>
 </div>
 
@@ -744,6 +756,884 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
   </div>
 </div>
 
+
+<!-- ══ TAB 9 — MUNICIPAL (SICONFI) ══ -->
+<div class="page" id="t9">
+
+<!-- ─── HEADER ─── -->
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+  <div>
+    <div style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px">
+      🏙️ Arrecadação Municipal
+      <span id="muniBadge" style="display:none;font-size:10px;background:var(--a2);color:#fff;font-family:var(--fm);padding:2px 8px;border-radius:12px"></span>
+    </div>
+    <div style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-top:2px">SICONFI/STN · RREO Anexo 3 · API Tesouro Nacional</div>
+  </div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap">
+    <button class="btn bg0 bsm" onclick="muniExportCSV()" id="muniBtnCSV" style="display:none">⬇ CSV</button>
+    <button class="btn bam bsm" onclick="muniExportXLSX()" id="muniBtnXLSX" style="display:none">⬇ XLSX</button>
+    <button class="btn bbl bsm" onclick="muniAddCompar()" id="muniBtnCompar" style="display:none">+ Comparar</button>
+  </div>
+</div>
+
+<!-- ─── BUSCA ─── -->
+<div class="card mb" id="muniSearchCard">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+    <div class="filter-group">
+      <span class="filter-label">Estado (UF)</span>
+      <select id="muniUF" class="sel" onchange="muniCarregarMunicipios()" style="min-width:170px">
+        <option value="">-- Selecione UF --</option>
+        <option value="AC">Acre</option><option value="AL">Alagoas</option>
+        <option value="AP">Amapá</option><option value="AM">Amazonas</option>
+        <option value="BA">Bahia</option><option value="CE">Ceará</option>
+        <option value="DF">Distrito Federal</option><option value="ES">Espírito Santo</option>
+        <option value="GO">Goiás</option><option value="MA">Maranhão</option>
+        <option value="MT">Mato Grosso</option><option value="MS">Mato Grosso do Sul</option>
+        <option value="MG">Minas Gerais</option><option value="PA">Pará</option>
+        <option value="PB">Paraíba</option><option value="PR">Paraná</option>
+        <option value="PE">Pernambuco</option><option value="PI">Piauí</option>
+        <option value="RJ">Rio de Janeiro</option><option value="RN">Rio Grande do Norte</option>
+        <option value="RS">Rio Grande do Sul</option><option value="RO">Rondônia</option>
+        <option value="RR">Roraima</option><option value="SC">Santa Catarina</option>
+        <option value="SP">São Paulo</option><option value="SE">Sergipe</option>
+        <option value="TO">Tocantins</option>
+      </select>
+    </div>
+    <div class="filter-group" style="flex:1;min-width:200px">
+      <span class="filter-label">Município</span>
+      <div style="position:relative">
+        <input id="muniInp" class="inp" placeholder="Selecione UF primeiro…"
+          oninput="muniFilterDrop()" autocomplete="off" disabled style="width:100%">
+        <div id="muniDrop" style="display:none;position:absolute;top:100%;left:0;right:0;
+          background:var(--s2);border:1px solid var(--ac);border-top:none;
+          border-radius:0 0 8px 8px;max-height:220px;overflow-y:auto;z-index:400"></div>
+      </div>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Ano</span>
+      <select id="muniAno" class="sel" style="min-width:85px">
+        <option value="2024">2024</option><option value="2023">2023</option>
+        <option value="2022">2022</option><option value="2021">2021</option>
+        <option value="2020">2020</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Bimestre</span>
+      <select id="muniPer" class="sel" style="min-width:105px">
+        <option value="6">6º (Anual)</option><option value="5">5º Bimestre</option>
+        <option value="4">4º Bimestre</option><option value="3">3º Bimestre</option>
+        <option value="2">2º Bimestre</option><option value="1">1º Bimestre</option>
+      </select>
+    </div>
+    <div class="filter-group" style="justify-content:flex-end">
+      <span class="filter-label">&nbsp;</span>
+      <button class="btn bac" id="muniBtnBuscar" onclick="muniBuscar()" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Buscar SICONFI
+      </button>
+    </div>
+  </div>
+  <div id="muniMsgArea" style="display:none;margin-top:10px;padding:10px 14px;background:var(--s2);
+    border:1px solid var(--bd);border-radius:8px;font-family:var(--fm);font-size:12px;color:var(--m2)"></div>
+</div>
+
+<!-- ─── TABS RESULTADO ─── -->
+<div id="muniRes" style="display:none">
+
+  <!-- Sub-tabs -->
+  <div style="display:flex;gap:3px;background:var(--sf);border:1px solid var(--bd);border-radius:10px;
+    padding:4px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none">
+    <button class="muni-tab active" onclick="muniTab('painel',this)">📊 Painel</button>
+    <button class="muni-tab" onclick="muniTab('receitas',this)">📋 Receitas</button>
+    <button class="muni-tab" onclick="muniTab('evolucao',this)">📈 Evolução</button>
+    <button class="muni-tab" onclick="muniTab('ranking',this)">🏆 Ranking</button>
+    <button class="muni-tab" onclick="muniTab('mapa',this)">🗺 Mapa</button>
+    <button class="muni-tab" onclick="muniTab('comparativo',this)">⚖️ Comparativo</button>
+  </div>
+
+  <!-- ── PAINEL ── -->
+  <div id="mt-painel">
+    <div id="muniKpis" class="kgrid mb" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+    <div class="g2">
+      <div class="card">
+        <div class="ctitle">Composição da Receita<span class="csub" id="muniSubComp"></span></div>
+        <div id="muniLeg" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;font-size:11px;color:var(--mt)"></div>
+        <div style="position:relative;height:200px"><canvas id="cMuniComp"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="ctitle">Receita Corrente Líquida</div>
+        <div id="muniRCL" style="display:flex;flex-direction:column;gap:8px;margin-top:4px"></div>
+      </div>
+    </div>
+    <!-- Destaque de transferências -->
+    <div class="card mb">
+      <div class="ctitle">Principais Transferências Recebidas</div>
+      <div id="muniTransf" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px"></div>
+    </div>
+    <!-- Alertas / insights -->
+    <div id="muniInsightsArea" style="display:none">
+      <div class="card mb">
+        <div class="ctitle">💡 Insights fiscais</div>
+        <div id="muniInsights" style="display:flex;flex-direction:column;gap:6px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RECEITAS ── -->
+  <div id="mt-receitas" style="display:none">
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <input id="muniTbQ" class="inp" placeholder="🔍 Filtrar rubricas…" oninput="muniFilterTabela()" style="min-width:180px;flex:1">
+      <label style="font-size:11px;color:var(--m2);display:flex;align-items:center;gap:4px">
+        <input type="checkbox" id="muniTbSoZero" onchange="muniFilterTabela()"> Ocultar zerados
+      </label>
+    </div>
+    <div class="card mb">
+      <div class="ctitle">
+        Receitas — RREO Anexo 3
+        <span class="csub" id="muniTbSub"></span>
+      </div>
+      <div class="tw" style="max-height:460px;overflow-y:auto"><table>
+        <thead><tr>
+          <th onclick="muniSortTb('rubrica')" style="cursor:pointer">Rubrica ↕</th>
+          <th class="right" onclick="muniSortTb('prev')" style="cursor:pointer">Previsão ↕</th>
+          <th class="right" onclick="muniSortTb('bim')" style="cursor:pointer">No Bimestre ↕</th>
+          <th class="right" onclick="muniSortTb('acum')" style="cursor:pointer">Acumulada ↕</th>
+          <th class="center">% Previsto</th>
+          <th class="center">Barra</th>
+        </tr></thead>
+        <tbody id="muniTb"></tbody>
+        <tfoot id="muniTbFoot" style="font-weight:600;border-top:2px solid var(--bd)"></tfoot>
+      </table></div>
+      <div id="muniTbInfo" style="font-size:10px;color:var(--mt);margin-top:6px;font-family:var(--fm)"></div>
+    </div>
+  </div>
+
+  <!-- ── EVOLUÇÃO ── -->
+  <div id="mt-evolucao" style="display:none">
+    <div class="card mb">
+      <div class="ctitle">
+        Evolução Bimestral — todos os bimestres do ano
+        <span class="csub" id="muniEvolSub"></span>
+      </div>
+      <div style="position:relative;height:240px"><canvas id="cMuniEvol"></canvas></div>
+    </div>
+    <div class="g22">
+      <div class="card">
+        <div class="ctitle">Variação bimestre a bimestre</div>
+        <div style="position:relative;height:170px"><canvas id="cMuniEvolVar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="ctitle">Estatísticas anuais</div>
+        <div id="muniEvolStats" style="display:flex;flex-direction:column;gap:6px;margin-top:4px"></div>
+      </div>
+    </div>
+    <!-- Série histórica (múltiplos anos) -->
+    <div class="card mb" style="margin-top:12px">
+      <div class="ctitle">
+        Série histórica (anos disponíveis)
+        <button class="btn bg0 bsm" onclick="muniBuscarHistorico()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Carregar série
+        </button>
+      </div>
+      <div id="muniHistStatus" style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-bottom:8px"></div>
+      <div style="position:relative;height:200px"><canvas id="cMuniHist"></canvas></div>
+    </div>
+  </div>
+
+  <!-- ── RANKING ── -->
+  <div id="mt-ranking" style="display:none">
+    <div class="card mb">
+      <div class="ctitle">
+        🏆 Ranking de municípios do estado
+        <div style="display:flex;gap:6px">
+          <span id="muniRankStatus" style="font-size:10px;color:var(--mt);font-family:var(--fm);align-self:center"></span>
+          <button class="btn bac bsm" onclick="muniBuscarRanking()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Buscar ranking
+          </button>
+        </div>
+      </div>
+      <div style="font-size:11px;color:var(--m2);margin-bottom:12px;padding:8px 10px;background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);border-radius:6px">
+        Busca RREO Anexo 3 dos municípios do estado selecionado e monta ranking por receita total.
+        Pode levar 30–60s dependendo do número de municípios.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+        <div class="filter-group">
+          <span class="filter-label">Ordenar por</span>
+          <select id="muniRankMetrica" class="sel" onchange="muniRenderRanking()" style="min-width:140px">
+            <option value="total">Receita Total</option>
+            <option value="tributaria">Rec. Tributária</option>
+            <option value="transferencias">Transferências</option>
+            <option value="fpm">FPM</option>
+            <option value="icms">ICMS cota-parte</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Top N</span>
+          <select id="muniRankN" class="sel" onchange="muniRenderRanking()" style="min-width:75px">
+            <option value="10">Top 10</option><option value="20">Top 20</option>
+            <option value="30">Top 30</option><option value="0">Todos</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Buscar município</span>
+          <input id="muniRankBusca" class="inp" placeholder="Filtrar por nome…" oninput="muniRenderRanking()" style="min-width:140px">
+        </div>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="cMuniRank"></canvas></div>
+    </div>
+    <div class="card mb">
+      <div class="ctitle">Tabela de ranking</div>
+      <div class="tw" style="max-height:400px;overflow-y:auto"><table>
+        <thead><tr>
+          <th>#</th><th>Município</th>
+          <th class="right">Rec. Total</th>
+          <th class="right">Tributária</th>
+          <th class="right">FPM</th>
+          <th class="right">ICMS cota</th>
+          <th class="center">% do estado</th>
+          <th class="center">Barra</th>
+        </tr></thead>
+        <tbody id="muniRankTb"></tbody>
+      </table></div>
+      <div id="muniRankInfo" style="font-size:10px;color:var(--mt);margin-top:6px;font-family:var(--fm)"></div>
+    </div>
+  </div>
+
+  <!-- ── MAPA ── -->
+  <div id="mt-mapa" style="display:none">
+    <div class="g22">
+      <div class="card mb">
+        <div class="ctitle">
+          🗺 Mapa de calor — municípios do estado
+          <span class="csub" id="muniMapaSub"></span>
+        </div>
+        <div id="muniMapaStatus" style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-bottom:8px"></div>
+        <!-- Mapa textual (grid de cards) -->
+        <div id="muniMapaGrid" style="display:flex;flex-wrap:wrap;gap:4px;max-height:400px;overflow-y:auto"></div>
+        <div id="muniMapaLeg" style="display:flex;align-items:center;gap:6px;margin-top:10px;font-size:10px;color:var(--mt);font-family:var(--fm)"></div>
+      </div>
+      <div>
+        <div class="card mb">
+          <div class="ctitle">Distribuição por faixa de receita</div>
+          <div style="position:relative;height:170px"><canvas id="cMuniMapaDist"></canvas></div>
+        </div>
+        <div class="card mb">
+          <div class="ctitle">Top 5 do estado</div>
+          <div id="muniMapaTop5" style="display:flex;flex-direction:column;gap:5px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── COMPARATIVO ── -->
+  <div id="mt-comparativo" style="display:none">
+    <!-- Badges dos municípios adicionados -->
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+      <span style="font-size:11px;color:var(--mt)">Municípios selecionados:</span>
+      <div id="muniComparBadges" style="display:flex;gap:5px;flex-wrap:wrap;flex:1"></div>
+      <button class="btn bac bsm" onclick="muniComparDrawAll()" id="muniComparBtnDraw" style="display:none">
+        ⚖️ Comparar
+      </button>
+      <button class="btn bg0 bsm" onclick="muniComparLimpar()">✕ Limpar</button>
+    </div>
+    <div style="font-size:11px;color:var(--m2);padding:8px 12px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;margin-bottom:12px">
+      Use o botão <strong style="color:var(--ac)">+ Comparar</strong> (aba Painel) após buscar cada município para adicioná-lo aqui. Mínimo: 2 municípios.
+    </div>
+    <div id="muniComparPainel" style="display:none">
+      <!-- KPIs comparativos -->
+      <div class="kgrid mb" id="muniComparKpis" style="gap:8px"></div>
+      <!-- Radar / Barras -->
+      <div class="g2">
+        <div class="card">
+          <div class="ctitle">Comparativo — barras agrupadas
+            <select id="muniComparMetrica" class="sel" onchange="muniComparDrawAll()" style="min-width:140px;font-size:11px">
+              <option value="total">Receita Total</option>
+              <option value="tributaria">Rec. Tributária</option>
+              <option value="fpm">FPM</option>
+              <option value="icms">ICMS cota</option>
+              <option value="fundeb">FUNDEB</option>
+            </select>
+          </div>
+          <div style="position:relative;height:240px"><canvas id="cMuniComparBar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">Participação no total comparado</div>
+          <div id="muniComparDoughLeg" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;font-size:11px;color:var(--mt)"></div>
+          <div style="position:relative;height:200px"><canvas id="cMuniComparDough"></canvas></div>
+        </div>
+      </div>
+      <!-- Tabela comparativa completa -->
+      <div class="card mb">
+        <div class="ctitle">Tabela comparativa detalhada</div>
+        <div class="tw" style="overflow-x:auto"><table>
+          <thead id="muniComparThead"></thead>
+          <tbody id="muniComparTb"></tbody>
+        </table></div>
+      </div>
+      <!-- Evolução comparada -->
+      <div class="card mb" id="muniComparEvolCard" style="display:none">
+        <div class="ctitle">Evolução comparada (bimestres)</div>
+        <div style="position:relative;height:220px"><canvas id="cMuniComparEvol"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /muniRes -->
+
+<!-- Nota fonte -->
+<div class="card" style="margin-top:10px">
+  <div style="font-size:11px;color:var(--m2);line-height:1.7">
+    <strong style="color:var(--ac)">📡 SICONFI/STN</strong> ·
+    <code style="font-family:var(--fm);color:var(--mt)">apidatalake.tesouro.gov.br/ords/siconfi/tt/rreo</code> ·
+    RREO Anexo 3 · LRF · ~5.400 municípios<br>
+    <span style="color:var(--a3)">⚠ Requer servidor HTTP — abra via <code>python3 -m http.server 8080</code> para acesso completo às APIs</span>
+  </div>
+</div>
+
+<style>
+.muni-tab{font-size:11px;font-weight:500;padding:6px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;color:var(--mt);border:none;background:transparent;transition:all .14s;font-family:var(--ff);flex-shrink:0}
+.muni-tab.active{background:var(--s2);color:var(--a2);border:1px solid var(--bd)}
+.muni-tab:hover:not(.active){color:var(--tx)}
+</style>
+
+</div><!-- /t9 -->
+
+<!-- ══ TAB 10 — EXPLORADOR ══ -->
+<div class="page" id="t10">
+
+  <!-- Header -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+    <div>
+      <div style="font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px">
+        🔍 Explorador de Dados
+        <span id="explBadge" style="display:none;font-size:10px;background:var(--ac);color:#0b0f1a;font-family:var(--fm);padding:2px 8px;border-radius:12px;font-weight:600"></span>
+      </div>
+      <div style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-top:2px">Importe qualquer XLSX/CSV e explore com múltiplas visões</div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn bg0 bsm" id="explBtnReset" onclick="explReset()" style="display:none">🔄 Novo arquivo</button>
+      <button class="btn bam bsm" id="explBtnExport" onclick="explExportar()" style="display:none">⬇ Exportar XLSX</button>
+    </div>
+  </div>
+
+  <!-- UPLOAD (sem arquivo) -->
+  <div id="explUploadArea">
+    <div id="explDZ" onclick="document.getElementById('explFI').click()"
+      ondragover="event.preventDefault();this.style.borderColor='var(--ac)';this.style.background='rgba(45,212,191,.04)'"
+      ondragleave="this.style.borderColor='var(--bd)';this.style.background=''"
+      ondrop="event.preventDefault();this.style.borderColor='var(--bd)';this.style.background='';explProcessar(event.dataTransfer.files[0])"
+      style="border:2px dashed var(--bd);border-radius:14px;padding:44px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--sf)">
+      <input type="file" id="explFI" accept=".xlsx,.xls,.csv" style="display:none" onchange="explProcessar(this.files[0])">
+      <div style="font-size:38px;margin-bottom:12px">📊</div>
+      <div style="font-size:14px;font-weight:600;margin-bottom:5px">Arraste seu arquivo aqui</div>
+      <div style="font-size:11px;color:var(--mt);margin-bottom:18px">.xlsx · .xls · .csv — qualquer planilha com dados numéricos</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+        <button class="btn bac" onclick="event.stopPropagation();document.getElementById('explFI').click()">Selecionar arquivo</button>
+        <button class="btn bg0" onclick="event.stopPropagation();explUsarCONFAZ()">⚡ Usar dados CONFAZ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status -->
+  <div id="explStatus" style="display:none;padding:10px 14px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;font-family:var(--fm);font-size:12px;margin-bottom:12px"></div>
+
+  <!-- Painel principal -->
+  <div id="explPainel" style="display:none">
+
+    <!-- Info do arquivo + mapeamento de colunas -->
+    <div class="card mb" id="explInfoCard">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div id="explFileInfo" style="font-size:11px;font-family:var(--fm);color:var(--m2)"></div>
+        <button class="btn bg0 bsm" onclick="explToggleMapping()">⚙ Mapeamento de colunas</button>
+      </div>
+      <!-- Mapeamento de colunas (colapsável) -->
+      <div id="explMappingArea" style="display:none">
+        <div style="font-size:11px;color:var(--a3);margin-bottom:10px;padding:8px 10px;background:rgba(245,158,11,.06);border:1px solid rgba(245,158,11,.2);border-radius:6px">
+          ⚙ O sistema detectou automaticamente os tipos abaixo. Corrija se necessário e clique em <strong>Aplicar</strong>.
+        </div>
+        <div id="explMappingGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-bottom:10px"></div>
+        <div style="display:flex;gap:6px">
+          <button class="btn bac bsm" onclick="explAplicarMapping()">✓ Aplicar mapeamento</button>
+          <button class="btn bg0 bsm" onclick="explToggleMapping()">Fechar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filtros dinâmicos -->
+    <div style="background:var(--sf);border:1px solid var(--bd);border-radius:10px;margin-bottom:14px;overflow:hidden">
+      <!-- Header colapsável -->
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;cursor:pointer"
+           onclick="explToggleFiltros(this)">
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:13px;font-weight:500">🔧 Filtros</span>
+          <span id="explFiltBadge" style="font-size:10px;background:var(--a2);color:#fff;padding:1px 7px;border-radius:10px;display:none"></span>
+          <span id="explFiltInfo" style="font-size:10px;color:var(--mt);font-family:var(--fm)"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn bg0 bsm" onclick="event.stopPropagation();explLimparFiltros()" id="explBtnLimpar" style="display:none">✕ Limpar todos</button>
+          <span id="explFiltChevron" style="font-size:12px;color:var(--mt);transition:transform .2s">▼</span>
+        </div>
+      </div>
+
+      <!-- Painel expansível -->
+      <div id="explFiltPainel" style="display:none;border-top:1px solid var(--bd);padding:14px">
+
+        <!-- Busca global sempre visível -->
+        <div style="margin-bottom:12px">
+          <span class="filter-label">Busca global (qualquer campo)</span>
+          <input id="explBusca" class="inp" placeholder="🔍 Buscar em todos os campos…"
+            oninput="explAplicarFiltros()" style="width:100%;margin-top:4px">
+        </div>
+
+        <!-- Filtros por coluna — gerados dinamicamente -->
+        <div id="explFiltCols" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:12px"></div>
+
+        <!-- Adicionar filtro livre -->
+        <div style="border-top:1px solid var(--bd);padding-top:10px;margin-top:4px">
+          <div style="font-size:11px;font-weight:500;color:var(--ac);margin-bottom:8px">➕ Adicionar filtro livre</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
+            <div class="filter-group">
+              <span class="filter-label">Coluna</span>
+              <select id="explFiltAddCol" class="sel" style="min-width:130px"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Operador</span>
+              <select id="explFiltAddOp" class="sel" style="min-width:110px">
+                <option value="contains">contém</option>
+                <option value="eq">=</option>
+                <option value="neq">≠</option>
+                <option value="gt">&gt;</option>
+                <option value="lt">&lt;</option>
+                <option value="gte">≥</option>
+                <option value="lte">≤</option>
+                <option value="empty">está vazio</option>
+                <option value="notempty">não está vazio</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Valor</span>
+              <input id="explFiltAddVal" class="inp" placeholder="valor…" style="min-width:120px">
+            </div>
+            <div class="filter-group" style="justify-content:flex-end">
+              <span class="filter-label">&nbsp;</span>
+              <button class="btn bac bsm" onclick="explAdicionarFiltro()">+ Adicionar</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtros activos (chips) -->
+        <div id="explFiltAtivos" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;min-height:0"></div>
+
+        <!-- Botão aplicar -->
+        <div style="display:flex;gap:8px;margin-top:12px;border-top:1px solid var(--bd);padding-top:10px">
+          <button class="btn bac" onclick="explAplicarFiltros()" style="flex:1;justify-content:center">✓ Aplicar filtros</button>
+          <button class="btn bg0" onclick="explLimparFiltros()">✕ Limpar</button>
+        </div>
+      </div>
+    </div>
+
+<!-- Seletor de visão -->
+    <div style="display:flex;gap:3px;background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:4px;margin-bottom:14px;overflow-x:auto;scrollbar-width:none">
+      <button class="expl-vbtn active" onclick="explVer('resumo',this)">📊 Resumo</button>
+      <button class="expl-vbtn" onclick="explVer('grafico',this)">📈 Gráficos</button>
+      <button class="expl-vbtn" onclick="explVer('ranking',this)">🏆 Ranking</button>
+      <button class="expl-vbtn" onclick="explVer('evolucao',this)">📅 Evolução</button>
+      <button class="expl-vbtn" onclick="explVer('mapa',this)">🗺 Por UF</button>
+      <button class="expl-vbtn" onclick="explVer('correlacao',this)">🔗 Correlação</button>
+      <button class="expl-vbtn" onclick="explVer('tabela',this)">📋 Tabela</button>
+    </div>
+
+    <!-- ── RESUMO ── -->
+    <div id="ep-resumo">
+
+      <!-- Configurar gráfico (colapsável) -->
+      <div style="background:var(--sf);border:1px solid var(--bd);border-radius:10px;margin-bottom:14px;overflow:hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 14px;cursor:pointer;user-select:none"
+             onclick="explToggleResGrafico(this)">
+          <span style="font-size:12px;font-weight:500;display:flex;align-items:center;gap:7px">
+            📊 Configurar gráfico do resumo
+            <span id="explResGrBadge" style="font-size:10px;color:var(--mt);font-family:var(--fm)"></span>
+          </span>
+          <span id="explResGrChevron" style="font-size:11px;color:var(--mt);transition:transform .2s">▶</span>
+        </div>
+        <div id="explResGrPainel" style="display:none;border-top:1px solid var(--bd);padding:12px 14px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+            <div class="filter-group">
+              <span class="filter-label">Eixo X (categoria)</span>
+              <select id="explResGrX" class="sel" onchange="explBuildResGrafico()" style="min-width:130px"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Eixo Y (valor)</span>
+              <select id="explResGrY" class="sel" onchange="explBuildResGrafico()" style="min-width:130px"></select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Agregação</span>
+              <select id="explResGrAgg" class="sel" onchange="explBuildResGrafico()" style="min-width:100px">
+                <option value="sum">Soma</option>
+                <option value="avg">Média</option>
+                <option value="count">Contagem</option>
+                <option value="max">Máximo</option>
+                <option value="min">Mínimo</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Tipo</span>
+              <select id="explResGrTipo" class="sel" onchange="explBuildResGrafico()" style="min-width:90px">
+                <option value="bar">Barras</option>
+                <option value="line">Linha</option>
+                <option value="doughnut">Doughnut</option>
+                <option value="pie">Pizza</option>
+                <option value="horizontalBar">Barras H</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Top N</span>
+              <select id="explResGrN" class="sel" onchange="explBuildResGrafico()" style="min-width:80px">
+                <option value="10">Top 10</option>
+                <option value="15">Top 15</option>
+                <option value="20">Top 20</option>
+                <option value="0">Todos</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <span class="filter-label">Ordenar</span>
+              <select id="explResGrSort" class="sel" onchange="explBuildResGrafico()" style="min-width:90px">
+                <option value="desc">Maior ↓</option>
+                <option value="asc">Menor ↑</option>
+                <option value="alpha">A–Z</option>
+              </select>
+            </div>
+            <div class="filter-group" style="gap:4px">
+              <span class="filter-label">Opções</span>
+              <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--m2)">
+                <label style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="explResGrLbls" onchange="explBuildResGrafico()"> Rótulos</label>
+                <label style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="explResGrPct" onchange="explBuildResGrafico()"> %</label>
+              </div>
+            </div>
+          </div>
+          <div id="explResGrTitle" style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-bottom:8px"></div>
+          <div style="position:relative;height:260px"><canvas id="cExplResGr"></canvas></div>
+          <!-- Tabela resumo do gráfico -->
+          <div id="explResGrTableCard" style="display:none;margin-top:12px">
+            <div class="tw"><table>
+              <thead><tr><th>Categoria</th><th class="right">Valor</th><th class="right">% do total</th></tr></thead>
+              <tbody id="tbExplResGr"></tbody>
+              <tfoot id="tfExplResGr" style="font-weight:600;border-top:1px solid var(--bd)"></tfoot>
+            </table></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="explKpis" class="kgrid mb" style="gap:8px"></div>
+      <div class="g2">
+        <div class="card">
+          <div class="ctitle">Distribuição<span class="csub" id="explDistSub"></span></div>
+          <div id="explDistLeg" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;font-size:10px;color:var(--mt)"></div>
+          <div style="position:relative;height:200px"><canvas id="cExplDist"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">Top 10<span class="csub" id="explTopSub"></span></div>
+          <div style="position:relative;height:200px"><canvas id="cExplTop"></canvas></div>
+        </div>
+      </div>
+      <div class="card mb">
+        <div class="ctitle">Estatísticas por campo
+          <div style="display:flex;gap:4px" id="explSumPills"></div>
+        </div>
+        <div id="explSumCards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px"></div>
+      </div>
+      <div class="card mb">
+        <div class="ctitle">Frequência de valores
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="explFreqCol" class="sel" onchange="explBuildFreq()" style="font-size:11px;min-width:120px"></select>
+            <label style="font-size:11px;color:var(--mt);display:flex;align-items:center;gap:3px">
+              <input type="checkbox" id="explFreqPct" onchange="explBuildFreq()"> %
+            </label>
+          </div>
+        </div>
+        <div id="explFreqBars" style="display:flex;flex-direction:column;gap:5px"></div>
+      </div>
+      <div class="card mb">
+        <div class="ctitle">Insights automáticos</div>
+        <div id="explInsights" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px"></div>
+      </div>
+    </div>
+
+    <!-- ── GRÁFICOS ── -->
+    <div id="ep-grafico" style="display:none">
+      <div class="card mb">
+        <div class="ctitle">Configurar gráfico</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+          <div class="filter-group">
+            <span class="filter-label">Eixo X (categoria)</span>
+            <select id="explGrX" class="sel" onchange="explBuildGrafico()" style="min-width:130px"></select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Eixo Y (valor)</span>
+            <select id="explGrY" class="sel" onchange="explBuildGrafico()" style="min-width:130px"></select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Agregação</span>
+            <select id="explGrAgg" class="sel" onchange="explBuildGrafico()" style="min-width:100px">
+              <option value="sum">Soma</option>
+              <option value="avg">Média</option>
+              <option value="count">Contagem</option>
+              <option value="max">Máximo</option>
+              <option value="min">Mínimo</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Tipo</span>
+            <select id="explGrTipo" class="sel" onchange="explBuildGrafico()" style="min-width:90px">
+              <option value="bar">Barras</option>
+              <option value="line">Linha</option>
+              <option value="doughnut">Doughnut</option>
+              <option value="pie">Pizza</option>
+              <option value="horizontalBar">Barras H</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Top N</span>
+            <select id="explGrN" class="sel" onchange="explBuildGrafico()" style="min-width:80px">
+              <option value="10">Top 10</option><option value="15">Top 15</option>
+              <option value="20">Top 20</option><option value="0">Todos</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <span class="filter-label">Ordenar</span>
+            <select id="explGrSort" class="sel" onchange="explBuildGrafico()" style="min-width:90px">
+              <option value="desc">Maior ↓</option>
+              <option value="asc">Menor ↑</option>
+              <option value="alpha">A–Z</option>
+            </select>
+          </div>
+          <div class="filter-group" style="gap:4px">
+            <span class="filter-label">Opções</span>
+            <div style="display:flex;gap:8px;align-items:center;font-size:11px;color:var(--m2)">
+              <label style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="explGrLbls" onchange="explBuildGrafico()"> Rótulos</label>
+              <label style="display:flex;gap:3px;align-items:center"><input type="checkbox" id="explGrPct" onchange="explBuildGrafico()"> %</label>
+            </div>
+          </div>
+        </div>
+        <div id="explGrTitle" style="font-size:11px;color:var(--mt);font-family:var(--fm);margin-bottom:8px"></div>
+        <div style="position:relative;height:280px"><canvas id="cExplGr"></canvas></div>
+      </div>
+      <!-- Tabela do gráfico com soma e % -->
+      <div class="card mb" id="explGrTableCard" style="display:none">
+        <div class="ctitle">Tabela do gráfico</div>
+        <div class="tw"><table id="tExplGr">
+          <thead><tr><th>Categoria</th><th class="right">Valor</th><th class="right">% do total</th></tr></thead>
+          <tbody id="tbExplGr"></tbody>
+          <tfoot id="tfExplGr" style="font-weight:600;border-top:1px solid var(--bd)"></tfoot>
+        </table></div>
+      </div>
+    </div>
+
+    <!-- ── RANKING ── -->
+    <div id="ep-ranking" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+        <div class="filter-group">
+          <span class="filter-label">Agrupar por</span>
+          <select id="explRkGrupo" class="sel" onchange="explBuildRanking()" style="min-width:130px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Campo de valor</span>
+          <select id="explRkCol" class="sel" onchange="explRkColChange()" style="min-width:130px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Operação</span>
+          <select id="explRkAgg" class="sel" onchange="explBuildRanking()" style="min-width:100px">
+            <option value="sum">Soma</option>
+            <option value="avg">Média</option>
+            <option value="count">Contagem</option>
+            <option value="max">Máximo</option>
+            <option value="min">Mínimo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Direção</span>
+          <select id="explRkDir" class="sel" onchange="explBuildRanking()" style="min-width:85px">
+            <option value="desc">Maior ↓</option><option value="asc">Menor ↑</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Top N</span>
+          <select id="explRkN" class="sel" onchange="explBuildRanking()" style="min-width:80px">
+            <option value="10">10</option><option value="20">20</option><option value="27">27</option><option value="0">Todos</option>
+          </select>
+        </div>
+      </div>
+      <div id="explRkHint" style="font-size:11px;color:var(--ac);font-family:var(--fm);margin-bottom:10px"></div>
+      <div class="g22">
+        <div class="card">
+          <div class="ctitle">Ranking visual<span class="csub" id="explRkSub"></span></div>
+          <div style="position:relative;height:320px"><canvas id="cExplRk"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">Tabela</div>
+          <div class="tw" style="max-height:320px;overflow-y:auto">
+            <table><thead><tr><th>#</th><th>Item</th><th class="right">Valor</th><th class="right">% Total</th><th class="center">Barra</th></tr></thead>
+            <tbody id="tbExplRk"></tbody>
+            <tfoot id="tfExplRk" style="font-weight:600;border-top:1px solid var(--bd)"></tfoot>
+          </table></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── EVOLUÇÃO ── -->
+    <div id="ep-evolucao" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+        <div class="filter-group">
+          <span class="filter-label">Eixo X (tempo)</span>
+          <select id="explEvX" class="sel" onchange="explBuildEvolucao()" style="min-width:110px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Métrica Y</span>
+          <select id="explEvY" class="sel" onchange="explBuildEvolucao()" style="min-width:120px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Operação</span>
+          <select id="explEvAgg" class="sel" onchange="explBuildEvolucao()" style="min-width:100px">
+            <option value="sum">Soma</option><option value="avg">Média</option>
+            <option value="count">Contagem</option><option value="max">Máximo</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Série por</span>
+          <select id="explEvSerie" class="sel" onchange="explBuildEvolucao()" style="min-width:110px">
+            <option value="">Total (sem série)</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Tipo</span>
+          <select id="explEvTipo" class="sel" onchange="explBuildEvolucao()" style="min-width:85px">
+            <option value="line">Linha</option><option value="bar">Barras</option>
+          </select>
+        </div>
+      </div>
+      <div class="card mb">
+        <div class="ctitle">Evolução<span class="csub" id="explEvSub"></span></div>
+        <div style="position:relative;height:250px"><canvas id="cExplEv"></canvas></div>
+      </div>
+      <div class="g22">
+        <div class="card">
+          <div class="ctitle">Variação período a período</div>
+          <div style="position:relative;height:170px"><canvas id="cExplEvVar"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="ctitle">Estatísticas da série</div>
+          <div id="explEvStats" style="display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MAPA POR UF ── -->
+    <div id="ep-mapa" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+        <div class="filter-group">
+          <span class="filter-label">Campo UF</span>
+          <select id="explMapaColUF" class="sel" onchange="explBuildMapa()" style="min-width:110px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Métrica</span>
+          <select id="explMapaColVal" class="sel" onchange="explBuildMapa()" style="min-width:120px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Operação</span>
+          <select id="explMapaAgg" class="sel" onchange="explBuildMapa()" style="min-width:100px">
+            <option value="sum">Soma</option><option value="avg">Média</option>
+            <option value="count">Contagem</option><option value="max">Máximo</option>
+          </select>
+        </div>
+      </div>
+      <div class="g22">
+        <div class="card mb">
+          <div class="ctitle">Mapa de calor — UFs<span class="csub" id="explMapaSub"></span></div>
+          <div id="explMapaGrid" style="display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px"></div>
+          <div id="explMapaLeg" style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:10px;color:var(--mt);font-family:var(--fm)"></div>
+        </div>
+        <div class="card mb">
+          <div class="ctitle">Por região</div>
+          <div style="position:relative;height:180px"><canvas id="cExplMapaReg"></canvas></div>
+          <div id="explMapaRegTb" style="display:flex;flex-direction:column;gap:4px;margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CORRELAÇÃO / SCATTER ── -->
+    <div id="ep-correlacao" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
+        <div class="filter-group">
+          <span class="filter-label">Eixo X</span>
+          <select id="explScX" class="sel" onchange="explBuildScatter()" style="min-width:120px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Eixo Y</span>
+          <select id="explScY" class="sel" onchange="explBuildScatter()" style="min-width:120px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Label por</span>
+          <select id="explScLabel" class="sel" onchange="explBuildScatter()" style="min-width:100px"></select>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Agrupar por</span>
+          <select id="explScGrupo" class="sel" onchange="explBuildScatter()" style="min-width:110px">
+            <option value="">Sem agrupamento</option>
+          </select>
+        </div>
+      </div>
+      <div class="g22">
+        <div class="card mb">
+          <div class="ctitle">Dispersão<span class="csub" id="explScSub"></span></div>
+          <div style="position:relative;height:280px"><canvas id="cExplSc"></canvas></div>
+        </div>
+        <div class="card mb">
+          <div class="ctitle">Matriz de correlação</div>
+          <div id="explMatriz" style="overflow-x:auto;font-size:9px"></div>
+          <div id="explScStats" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TABELA ── -->
+    <div id="ep-tabela" style="display:none">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <input id="explTblQ" class="inp" placeholder="🔍 Buscar…" oninput="explRenderTabela()" style="flex:1;min-width:160px">
+        <div class="filter-group">
+          <span class="filter-label">Linhas</span>
+          <select id="explTblPag" class="sel" onchange="explRenderTabela()" style="min-width:75px">
+            <option value="50">50</option><option value="100">100</option>
+            <option value="200">200</option><option value="0">Todas</option>
+          </select>
+        </div>
+        <button class="btn bam bsm" onclick="explExportarTabela()">⬇ XLSX</button>
+      </div>
+      <div class="tw" style="max-height:500px;overflow:auto">
+        <table><thead id="explTblHead"></thead><tbody id="explTblBody"></tbody></table>
+      </div>
+      <div id="explTblInfo" style="font-size:10px;color:var(--mt);margin-top:6px;font-family:var(--fm)"></div>
+    </div>
+
+  </div><!-- /explPainel -->
+</div><!-- /t10 -->
+
+<style>
+.expl-vbtn{font-size:11px;font-weight:500;padding:6px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;color:var(--mt);border:none;background:transparent;transition:all .14s;font-family:var(--ff);flex-shrink:0}
+.expl-vbtn.active{background:var(--s2);color:var(--ac);border:1px solid var(--bd)}
+.expl-vbtn:hover:not(.active){color:var(--tx)}
+.expl-heat{border-radius:5px;padding:3px 2px;text-align:center;font-size:8px;font-family:var(--fm);font-weight:600;cursor:default;transition:opacity .15s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:36px}
+.expl-heat:hover{opacity:.75;outline:1px solid var(--ac)}
+.expl-freq-row{display:flex;align-items:center;gap:6px;font-size:11px}
+.expl-freq-lbl{width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--m2);flex-shrink:0;font-family:var(--fm)}
+.expl-freq-track{flex:1;height:8px;background:var(--s2);border-radius:4px;overflow:hidden}
+.expl-freq-fill{height:100%;background:var(--ac);border-radius:4px;transition:width .3s}
+.expl-freq-val{width:52px;text-align:right;font-family:var(--fm);color:var(--ac);flex-shrink:0}
+</style>
+
 <!-- ══ TAB 8 — INTEGRAÇÕES ══ -->
 <div class="page" id="t8">
   <div class="card mb">
@@ -760,6 +1650,77 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
       <div class="ec"><div class="ei">🏦</div><div class="en">CSV Bancos</div><div class="ed">Dados importados da planilha de bancos.</div><button class="btn bg0" onclick="exportarBancos()">Baixar CSV</button></div>
     </div>
   </div>
+  <!-- UPLOAD BOLETIM CONFAZ -->
+  <div class="card mb">
+    <div class="ctitle">
+      📂 Importar Boletim CONFAZ
+      <span class="csub">XLSX · CSV · atualiza todos os períodos</span>
+    </div>
+
+    <!-- Instrução rápida -->
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <a href="https://www.confaz.fazenda.gov.br/boletim-de-arrecadacao-dos-tributos-estaduais"
+         target="_blank" class="btn bbl bsm">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+          <polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+        Abrir site CONFAZ
+      </a>
+      <button class="btn bg0 bsm" onclick="confazBaixarTemplate()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Baixar template XLSX
+      </button>
+    </div>
+
+    <!-- Drop zone -->
+    <div id="confazDZ" onclick="document.getElementById('confazFI').click()"
+      ondragover="event.preventDefault();this.style.borderColor='var(--ac)'"
+      ondragleave="this.style.borderColor='var(--bd)'"
+      ondrop="event.preventDefault();this.style.borderColor='var(--bd)';confazProcessar(event.dataTransfer.files[0])"
+      style="border:2px dashed var(--bd);border-radius:10px;padding:24px;text-align:center;cursor:pointer;transition:border-color .2s;margin-bottom:12px">
+      <input type="file" id="confazFI" accept=".xlsx,.xls,.csv" style="display:none"
+        onchange="confazProcessar(this.files[0])">
+      <div style="font-size:26px;margin-bottom:8px">📊</div>
+      <div style="font-size:13px;font-weight:500;margin-bottom:3px">Arraste o arquivo CONFAZ aqui ou clique</div>
+      <div style="font-size:11px;color:var(--mt)">.xlsx · .xls · .csv — colunas: UF, Ano, Mês, ICMS, IPVA, ITCMD, Taxas, Total</div>
+    </div>
+
+    <!-- Status -->
+    <div id="confazSt" style="display:none;padding:10px 14px;background:var(--s2);border:1px solid var(--bd);border-radius:8px;font-family:var(--fm);font-size:12px;margin-bottom:10px"></div>
+
+    <!-- Preview -->
+    <div id="confazPrev" style="display:none">
+      <div id="confazPrevKpis" class="kgrid mb" style="grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"></div>
+      <div class="tw" style="max-height:200px;overflow-y:auto;margin-bottom:10px">
+        <table><thead><tr>
+          <th>UF</th><th>Ano</th><th>Mês</th>
+          <th class="right">ICMS</th><th class="right">IPVA</th><th class="right">ITCMD</th><th class="right">Total</th>
+        </tr></thead>
+        <tbody id="confazPrevTb"></tbody></table>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn bac" onclick="confazAplicar()" style="flex:1;justify-content:center">
+          ✓ Aplicar ao Dashboard
+        </button>
+        <button class="btn bg0" onclick="confazReset()">✕ Cancelar</button>
+      </div>
+    </div>
+
+    <div style="font-size:10px;color:var(--mt);margin-top:10px;line-height:1.6">
+      Colunas aceitas (nomes flexíveis): <code style="color:var(--ac);font-family:var(--fm)">uf/UF/estado</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">ano/year</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">mes/month</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">icms</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">ipva</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">itcmd/itcd</code> ·
+      <code style="color:var(--ac);font-family:var(--fm)">total/receita_total</code>
+    </div>
+  </div>
+
   <p style="font-size:10px;color:var(--mt);text-transform:uppercase;letter-spacing:.08em;font-family:var(--fm);margin-bottom:8px">Fontes de integração</p>
   <div class="src-grid" id="srcGrid"></div>
   <div class="card">
@@ -788,6 +1749,10 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
     <span class="bnav-label">Bancos</span>
   </button>
+  <button class="bnav-item" onclick="goTabMobile('t9',this)" data-tab="t9">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+    <span class="bnav-label">Municip.</span>
+  </button>
   <button class="bnav-item" onclick="toggleDrawer()" id="moreBtn">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
     <span class="bnav-label">Mais</span>
@@ -795,7 +1760,7 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
 </nav>
 
 <footer class="footer">
-  <span>CONFAZ · confaz.fazenda.gov.br</span>
+  <span>Confaz-Brasil · EDP Sistemas</span>
   <div class="fmid"><span id="ftTot"></span><span id="ftICMS"></span><span>IPCA: 4,51%</span></div>
   <span id="ftHora"></span>
 </footer>
@@ -805,7 +1770,7 @@ tbody tr:hover td{background:rgba(45,212,191,.025)}
 ═══════════════════════════════════════════════ -->
 <script>
 // ═══ DADOS CONFAZ ═══
-const IPCA=4.51;
+const IPCA=4.51; window._IPCA_ATIVO=IPCA;
 const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
 const ANOS=[2019,2020,2021,2022,2023,2024,2025];
 const HIST_NOM={2019:556.8,2020:524.1,2021:642.3,2022:666.6,2023:642.1,2024:678.0,2025:480};
@@ -850,6 +1815,174 @@ const TRIBS=[{key:'icms',label:'ICMS',cor:'#2dd4bf',varN:5.31},{key:'ipva',label
 const BANCOS_RARE=[{banco:'Banco do Brasil',tipo:'Oficial Federal',vol:79.4,share:22.1,cob:'23 UFs + convênios',canais:'GNRE, DAR, DAS, app'},{banco:'Caixa Econômica Federal',tipo:'Oficial Federal',vol:64.9,share:18.1,cob:'Nacional (lotéricas)',canais:'GNRE, DAR, lotérica, Pix'},{banco:'Bradesco',tipo:'Privado',vol:61.1,share:17.0,cob:'Todos os estados',canais:'GNRE, DAR, internet banking'},{banco:'Itaú Unibanco',tipo:'Privado',vol:57.5,share:16.0,cob:'Todos os estados',canais:'GNRE, DAR, app, Pix'},{banco:'Santander',tipo:'Privado',vol:36.0,share:10.0,cob:'26 UFs + DF',canais:'GNRE, DAR'},{banco:'Bancos Estaduais',tipo:'Estadual',vol:28.8,share:8.0,cob:'Estado de origem',canais:'DAR, GNRE local'},{banco:'Sicoob/Sicredi',tipo:'Cooperativo',vol:25.2,share:7.0,cob:'Interior e agro',canais:'DAR, GNRE, Pix'},{banco:'Fintechs/Pix',tipo:'Digital',vol:7.2,share:2.0,cob:'Nacional',canais:'Pix, DAS, DAR digital'}];
 const FONTES=[{nome:'CONFAZ',url:'https://www.confaz.fazenda.gov.br',desc:'Boletim mensal ICMS, IPVA, ITCMD, Taxas por UF',freq:'Mensal',fmt:'PDF/XLSX',status:'online'},{nome:'STN / Tesouro Nacional',url:'https://www.tesourotransparente.gov.br',desc:'FPE, FUNDEB, transferências constitucionais',freq:'Mensal',fmt:'API REST',status:'online'},{nome:'BCB — Banco Central',url:'https://api.bcb.gov.br',desc:'Pix, volume arrecadação, IPCA série 433',freq:'Diário',fmt:'API aberta',status:'online'},{nome:'IBGE — SIDRA',url:'https://sidra.ibge.gov.br',desc:'PIB estadual, deflator, IPCA',freq:'Anual',fmt:'API SIDRA',status:'online'},{nome:'SEFAZ Estaduais',url:'(varia por estado)',desc:'DAR/GNRE por banco, município, dívida ativa',freq:'Diário',fmt:'Variado',status:'partial'},{nome:'RARE / FEBRABAN',url:'(restrito)',desc:'Volume por banco arrecadador — requer convênio',freq:'Mensal',fmt:'Convênio',status:'restricted'}];
 
+
+// ════════════════════════════════════════════════════════
+// BASE DE DADOS POR PERÍODO
+// Os dados dos ESTADOS embarcados são Jan–Set 2025.
+// Para outros períodos, usamos escalonamento proporcional
+// sobre os mesmos 27 estados (mantém participação relativa).
+// ════════════════════════════════════════════════════════
+const PERIODO_CONFIG = {
+  'jan-set-2025': {
+    label: 'Jan–Set 2025',
+    labelCurto: 'Jan–Set/25',
+    meses: 9,
+    totNac: 441.53,
+    icmsNac: 359.20,
+    ipvaNac: 42.80,
+    itcmdNac: 12.40,
+    taxasNac: 27.13,
+    varNom: 4.73,
+    varReal: 0.22,  // varNom - IPCA
+    ipca: 4.51,
+    fonte: 'Boletim CONFAZ Jan–Set 2025',
+  },
+  'jan-jun-2025': {
+    label: 'Jan–Jun 2025',
+    labelCurto: 'Jan–Jun/25',
+    meses: 6,
+    totNac: 300.34,   // proporcional 9m→6m (~68%)
+    icmsNac: 244.50,
+    ipvaNac: 38.20,   // IPVA concentra no 1º trimestre
+    itcmdNac: 8.10,
+    taxasNac: 18.50,
+    varNom: 5.27,
+    varReal: 0.76,
+    ipca: 4.51,
+    fonte: 'Estimativa proporcional Jan–Jun 2025',
+  },
+  'ano-2024': {
+    label: 'Ano 2024',
+    labelCurto: '2024',
+    meses: 12,
+    totNac: 813.0,
+    icmsNac: 678.0,
+    ipvaNac: 62.5,
+    itcmdNac: 14.8,
+    taxasNac: 38.0,
+    varNom: 6.8,
+    varReal: 2.0,
+    ipca: 4.83,
+    fonte: 'Série histórica CONFAZ 2024',
+  },
+  'ano-2023': {
+    label: 'Ano 2023',
+    labelCurto: '2023',
+    meses: 12,
+    totNac: 776.2,
+    icmsNac: 642.1,
+    ipvaNac: 58.1,
+    itcmdNac: 13.2,
+    taxasNac: 36.5,
+    varNom: -1.7,
+    varReal: -6.3,
+    ipca: 4.62,
+    fonte: 'Série histórica CONFAZ 2023',
+  }
+};
+
+// Participação de cada UF no total nacional (base Jan-Set 2025)
+// Calculado a partir dos dados ESTADOS embarcados
+function buildUFShares() {
+  const totNac2025 = 441.53;
+  const shares = {};
+  // usamos os valores embutidos diretamente
+  [
+    ['SP',130.90],['MG',46.81],['RJ',32.94],['PR',28.50],['RS',22.60],
+    ['SC',18.20],['BA',17.50],['GO',14.80],['CE',12.10],['MT',11.60],
+    ['PE',10.90],['AM',9.80],['ES',9.10],['DF',8.50],['MA',7.40],
+    ['MS',7.10],['PA',8.20],['PB',5.80],['RN',5.70],['PI',4.80],
+    ['AL',4.50],['RO',3.80],['TO',3.40],['SE',3.20],['AC',1.90],
+    ['RR',1.60],['AP',0.63]
+  ].forEach(([uf,tot]) => { shares[uf] = tot / totNac2025; });
+  return shares;
+}
+const UF_SHARES = buildUFShares();
+
+// Escalar ESTADOS para um período
+function escalarEstadosPeriodo(cfg) {
+  const fator = cfg.totNac / 441.53;
+  const fIcms  = cfg.icmsNac  / 359.20;
+  const fIpva  = cfg.ipvaNac  / 42.80;
+  const fItcmd = cfg.itcmdNac / 12.40;
+  const fTaxas = cfg.taxasNac / 27.13;
+
+  ESTADOS.forEach(e => {
+    // Guardar base original se ainda não guardada
+    if(e._base === undefined) {
+      e._base = {tot:e.tot,icms:e.icms,ipva:e.ipva,itcmd:e.itcmd,taxas:e.taxas,vn:e.vn,divida:e.divida,fecp:e.fecp,multas:e.multas,outras:e.outras};
+    }
+    const b = e._base;
+    e.icms   = +(b.icms   * fIcms  ).toFixed(2);
+    e.ipva   = +(b.ipva   * fIpva  ).toFixed(2);
+    e.itcmd  = +(b.itcmd  * fItcmd ).toFixed(2);
+    e.taxas  = +(b.taxas  * fTaxas ).toFixed(2);
+    e.divida = +(b.divida * fator  ).toFixed(2);
+    e.fecp   = +(b.fecp   * fator  ).toFixed(2);
+    e.multas = +(b.multas * fator  ).toFixed(2);
+    e.outras = +(b.outras * fator  ).toFixed(2);
+    e.tot    = +(b.tot    * fator  ).toFixed(2);
+    e.vn     = cfg.varNom !== undefined ? +(b.vn * (cfg.varNom / 4.73)).toFixed(1) : b.vn;
+  });
+}
+
+// Período ativo
+let periodoAtivo = 'jan-set-2025';
+
+function aplicarPeriodo(id) {
+  const cfg = PERIODO_CONFIG[id];
+  if(!cfg) return;
+  periodoAtivo = id;
+
+  // Escalar estados
+  if(id === 'jan-set-2025') {
+    // Restaurar dados originais
+    ESTADOS.forEach(e => { if(e._base) Object.assign(e, e._base); });
+  } else {
+    escalarEstadosPeriodo(cfg);
+  }
+
+  // Atualizar IPCA global
+  window._IPCA_ATIVO = cfg.ipca;
+
+  // Atualizar labels de período em todo o dashboard
+  const lbl = cfg.label;
+  document.querySelectorAll('[data-periodo-label]').forEach(el => el.textContent = lbl);
+
+  // Atualizar subtítulos hardcoded
+  const subEls = document.querySelectorAll('.csub');
+  subEls.forEach(el => {
+    if(el.textContent.match(/Jan.*(2025|2024|2023)/)) el.textContent = lbl;
+    if(el.textContent.match(/vs jan.*(2024|2023|2022)/i)) {
+      const anoAnt = cfg.meses < 12 ? '2024' : String(parseInt(id.replace(/[^0-9]/g,'').slice(-4))-1);
+      el.textContent = `vs mesmo período ${anoAnt}`;
+    }
+  });
+
+  // Footer
+  document.getElementById('ftTot').textContent  = `Total: R$ ${cfg.totNac.toFixed(1)} bi`;
+  document.getElementById('ftICMS').textContent = `ICMS: R$ ${cfg.icmsNac.toFixed(1)} bi`;
+
+  // Atualizar compSub (composição)
+  const cs = document.getElementById('compSub');
+  if(cs) cs.textContent = lbl;
+
+  // Badge de período no topbar
+  const badge = document.getElementById('periodoBadge');
+  if(badge) badge.textContent = cfg.labelCurto;
+
+  // Atualizar tooltip de fonte
+  const srcEl = document.getElementById('periodoFonte');
+  if(srcEl) srcEl.textContent = cfg.fonte;
+
+  // Log
+  log(`Período: ${lbl} · Total: R$ ${cfg.totNac.toFixed(1)} bi · ICMS: R$ ${cfg.icmsNac.toFixed(1)} bi`, 'ok');
+
+  // Rerenderizar tudo
+  renderAll();
+  setStatus(true, lbl);
+}
+
 // ═══ STATE ═══
 let selectedUFs=new Set(), selectedTribs=new Set(['icms','ipva','itcmd','taxas','divida','fecp','multas']);
 let drillLevel=0, drillRegiao='', drillUF='';
@@ -880,7 +2013,7 @@ function goTab(id,btn){
   document.querySelectorAll('#navTabsDesktop .nav-tab').forEach(b=>b.classList.remove('active'));
   document.getElementById(id).classList.add('active');
   if(btn)btn.classList.add('active');
-  const m={t3:renderTab3,t4:renderTab4,t5:renderTab5,t6:renderTab6,t7:renderTab7};
+  const m={t3:renderTab3,t4:renderTab4,t5:renderTab5,t6:renderTab6,t7:renderTab7,t9:renderTab9,t10:renderTab10};
   if(m[id])m[id]();
 }
 function setSortTbl(k){sortTblKey=k;document.getElementById('sortTbl').value=k;renderTabelaEstados();}
@@ -908,7 +2041,21 @@ function toggleUF(uf){const p=document.getElementById('pill-'+uf);if(selectedUFs
 function toggleTrib(k){const p=document.getElementById('tp-'+k);if(selectedTribs.has(k)){if(selectedTribs.size>1){selectedTribs.delete(k);if(p)p.classList.remove('on')}}else{selectedTribs.add(k);if(p)p.classList.add('on')}renderAll();}
 
 // ═══ RENDER ALL ═══
-function renderAll(){renderTab1();renderTabelaEstados();}
+function renderAll(){
+  renderTab1();
+  renderTabelaEstados();
+  // Re-renderizar aba activa (se não for t1/t2)
+  const activeTab = document.querySelector('#navTabsDesktop .nav-tab.active');
+  if(activeTab){
+    const onclick = activeTab.getAttribute('onclick')||'';
+    const m = onclick.match(/goTab\('(t\d+)'/);
+    if(m){
+      const tid = m[1];
+      const renders={t3:renderTab3,t4:renderTab4,t5:renderTab5,t6:renderTab6,t7:renderTab7,t9:renderTab9,t10:renderTab10};
+      if(renders[tid]) renders[tid]();
+    }
+  }
+}
 
 // ═══ TAB 1 ═══
 function renderTab1(){
@@ -932,13 +2079,13 @@ function renderChartEvol(est){
   dc('cEvol');const isFil=selectedUFs.size>0;
   const t=document.getElementById('chartEvolTitle');const s=document.getElementById('chartEvolSub');
   if(isFil){
-    if(t){t.childNodes[0].textContent='ICMS por estado — jan–set 2025';}
+    if(t&&t.childNodes&&t.childNodes[0]){t.childNodes[0].textContent='ICMS por estado — jan–set 2025';} else if(t){t.textContent='ICMS por estado — jan–set 2025';}
     if(s)s.textContent=`${est.length} estado${est.length>1?'s':''}`;
     const sorted=[...est].sort((a,b)=>b.icms-a.icms);
     document.getElementById('legEvol').innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.a};display:inline-block"></span>ICMS jan–set 2025</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:var(--ok);display:inline-block"></span>Var.real > IPCA</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.d};display:inline-block"></span>Var.real < IPCA</span>`;
     charts.cEvol=new Chart(document.getElementById('cEvol'),{type:'bar',data:{labels:sorted.map(e=>e.uf),datasets:[{data:sorted.map(e=>e.icms),backgroundColor:sorted.map(e=>e.vn>IPCA?'rgba(45,212,191,.75)':'rgba(248,113,113,.6)'),borderRadius:4,barPercentage:.65,yAxisID:'y'},{data:sorted.map(e=>R(e.vn-IPCA,2)),type:'line',borderColor:'rgba(74,222,128,.8)',pointRadius:3,tension:.3,yAxisID:'y2',borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}},y2:{position:'right',grid:{display:false},ticks:{color:'rgba(74,222,128,.8)',callback:v=>v?.toFixed(1)+'%'}}}}});
   }else{
-    if(t)t.childNodes[0].textContent='Evolução mensal — ICMS (R$ bi)';
+    if(t&&t.childNodes&&t.childNodes[0])t.childNodes[0].textContent='Evolução mensal — ICMS (R$ bi)'; else if(t)t.textContent='Evolução mensal — ICMS (R$ bi)';
     if(s)s.textContent='2024 × 2025';
     const i25=ICMS_M[2025].slice(0,9),i24=ICMS_M[2024].slice(0,9);
     document.getElementById('legEvol').innerHTML=`<span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.a};display:inline-block"></span>2025</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:${C.m};display:inline-block"></span>2024</span><span style="display:flex;align-items:center;gap:4px"><span style="width:7px;height:7px;border-radius:2px;background:var(--ok);display:inline-block"></span>Var.real%</span>`;
@@ -972,15 +2119,35 @@ function renderTabelaEstados(){
 // ═══ TABs 3,4,5 ═══
 function toggleHist(m,b){histMode=m;document.querySelectorAll('#t3 .btn').forEach(x=>{x.style.borderColor='var(--bd)';x.style.color='var(--tx)'});b.style.borderColor='var(--ac)';b.style.color='var(--ac)';renderChartHist();}
 function renderTab3(){renderChartHist();renderHistUF();renderChartHistVar();renderTbHist();}
-function renderChartHist(){dc('cHist');const data=ANOS.map(a=>histMode==='nom'?HIST_NOM[a]:HIST_REAL[a]);const clrs=ANOS.map(a=>a===2022?'rgba(245,158,11,.8)':a===2023?'rgba(248,113,113,.7)':a===2025?C.a:C.a2);charts.cHist=new Chart(document.getElementById('cHist'),{type:'bar',data:{labels:ANOS,datasets:[{data,backgroundColor:clrs,borderRadius:5,barPercentage:.65},{type:'line',data,borderColor:histMode==='nom'?C.a:'rgba(74,222,128,.8)',pointRadius:4,tension:.3,borderWidth:2,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(1)} bi`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
+function renderChartHist(){
+  dc('cHist');
+  // Se há UFs filtradas, usa soma de HIST_UF; senão, HIST_NOM nacional
+  const ufs = selectedUFs.size>0 ? [...selectedUFs] : null;
+  const data = ANOS.map(a=>{
+    if(!ufs) return histMode==='nom'?HIST_NOM[a]:HIST_REAL[a];
+    const soma = ufs.reduce((s,uf)=>s+(HIST_UF[uf]?.[a]||0),0);
+    return histMode==='nom'?soma:R(soma/(1+HIST_IPCA[a]/100),2);
+  });
+  const clrs=ANOS.map(a=>a===2022?'rgba(245,158,11,.8)':a===2023?'rgba(248,113,113,.7)':a===2025?C.a:C.a2);charts.cHist=new Chart(document.getElementById('cHist'),{type:'bar',data:{labels:ANOS,datasets:[{data,backgroundColor:clrs,borderRadius:5,barPercentage:.65},{type:'line',data,borderColor:histMode==='nom'?C.a:'rgba(74,222,128,.8)',pointRadius:4,tension:.3,borderWidth:2,fill:false}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(1)} bi`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
 function renderHistUF(){dc('cHistUF');const u1=document.getElementById('histUF1').value,u2=document.getElementById('histUF2').value;const ds=[{label:u1,data:ANOS.map(a=>HIST_UF[u1]?.[a]||null),borderColor:C.a,backgroundColor:'rgba(45,212,191,.08)',fill:true,pointRadius:3,tension:.3,borderWidth:2}];if(u2&&HIST_UF[u2])ds.push({label:u2,data:ANOS.map(a=>HIST_UF[u2][a]||null),borderColor:C.a3,backgroundColor:'rgba(245,158,11,.08)',fill:true,pointRadius:3,tension:.3,borderWidth:2});charts.cHistUF=new Chart(document.getElementById('cHistUF'),{type:'line',data:{labels:ANOS,datasets:ds},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.tick,font:{size:11}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v}}}}});}
-function renderChartHistVar(){dc('cHistVar');const top=ESTADOS.slice().sort((a,b)=>b.vn-a.vn).slice(0,10);charts.cHistVar=new Chart(document.getElementById('cHistVar'),{type:'bar',data:{labels:top.map(e=>e.uf),datasets:[{data:top.map(e=>e.vn),backgroundColor:top.map(e=>e.vn>IPCA?'rgba(74,222,128,.75)':'rgba(248,113,113,.7)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}})}
-function renderTbHist(){document.getElementById('tbHist').innerHTML=ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;const cls=vr===null?'':vr>0?'bg':vr>-2?'by':'br';return`<tr><td class="mono" style="font-weight:500">${a}</td><td class="right mono">${HIST_NOM[a].toFixed(1)}</td><td class="right mono">${HIST_TOT[a].toFixed(1)}</td><td class="center">${vn!==null?bdg(vn):'-'}</td><td class="center mono">${HIST_IPCA[a]}%</td><td class="center">${vr!==null?`<span class="badge ${cls}">${pct(vr)}</span>`:'-'}</td><td style="font-size:11px;color:var(--mt)">${HIST_EVT[a]}</td></tr>`;}).join('');}
+function renderChartHistVar(){dc('cHistVar');const top=getFiltered().slice().sort((a,b)=>b.vn-a.vn).slice(0,10);charts.cHistVar=new Chart(document.getElementById('cHistVar'),{type:'bar',data:{labels:top.map(e=>e.uf),datasets:[{data:top.map(e=>e.vn),backgroundColor:top.map(e=>e.vn>IPCA?'rgba(74,222,128,.75)':'rgba(248,113,113,.7)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}})}
+function renderTbHist(){
+  const ufs = selectedUFs.size>0 ? [...selectedUFs] : null;
+  const getVal = (a) => {
+    if(!ufs) return {nom:HIST_NOM[a],tot:HIST_TOT[a]};
+    const nom=ufs.reduce((s,uf)=>s+(HIST_UF[uf]?.[a]||0),0);
+    return {nom,tot:nom};
+  };
+  document.getElementById('tbHist').innerHTML=ANOS.map(a=>{
+    const cur=getVal(a), prv=getVal(a-1);
+    const p=prv.nom||HIST_NOM[a-1];
+    const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;const cls=vr===null?'':vr>0?'bg':vr>-2?'by':'br';return`<tr><td class="mono" style="font-weight:500">${a}</td><td class="right mono">${cur.nom.toFixed(1)}</td><td class="right mono">${cur.tot.toFixed(1)}</td><td class="center">${vn!==null?bdg(vn):'-'}</td><td class="center mono">${HIST_IPCA[a]}%</td><td class="center">${vr!==null?`<span class="badge ${cls}">${pct(vr)}</span>`:'-'}</td><td style="font-size:11px;color:var(--mt)">${HIST_EVT[a]}</td></tr>`;}).join('');}
 function renderTab4(){renderMensalDet();renderSazonal();renderCmpMes();}
 function renderMensalDet(){dc('cMensalDet');const uf=document.getElementById('mUF').value,anoSel=document.getElementById('mAno').value;const anos2=anoSel==='all'?[2020,2021,2022,2023,2024,2025]:[parseInt(anoSel)];const pal={2020:'rgba(100,116,139,.6)',2021:'rgba(59,130,246,.7)',2022:'rgba(245,158,11,.8)',2023:'rgba(248,113,113,.7)',2024:'rgba(45,212,191,.5)',2025:C.a};const ds=anos2.map(a=>({label:String(a),data:uf==='BRASIL'?(ICMS_M[a]||Array(12).fill(null)):ANOS.map((_,i)=>HIST_UF[uf]?.[a]?R(HIST_UF[uf][a]/12*(0.9+Math.sin(i/2)*0.1),2):null).slice(0,12),borderColor:pal[a]||C.a,pointRadius:3,tension:.35,borderWidth:a===2025?2.5:1.5,borderDash:a<2024?[4,3]:[],fill:false}));charts.cMensalDet=new Chart(document.getElementById('cMensalDet'),{type:'line',data:{labels:MESES,datasets:ds},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>`R$${v}bi`}}}}});const v25=ICMS_M[2025].slice(0,9).filter(Boolean),v24=ICMS_M[2024].slice(0,9).filter(Boolean);const s25=v25.reduce((a,b)=>a+b,0),s24=v24.reduce((a,b)=>a+b,0);const vn=R((s25-s24)/s24*100);document.getElementById('mKpis').innerHTML=[{l:'ICMS jan–set 2025',v:`R$ ${R(s25,1)} bi`,s:`▲ ${vn}% vs 2024`,c:'up'},{l:'Média mensal',v:`R$ ${R(s25/9,2)} bi`,s:'9 meses',c:'neu'},{l:'Melhor mês',v:'Jan (R$ 42,7 bi)',s:'Pior: Set (R$ 38,3 bi)',c:'neu'},{l:'Var. real acum.',v:pct(R(vn-IPCA)),s:`IPCA ${IPCA}%`,c:vn>IPCA?'up':'dn'}].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv" style="font-size:14px">${k.v}</div><div class="ks ${k.c}">${k.s}</div></div>`).join('');}
 function renderSazonal(){dc('cSazonal');const m=[42.7,39.5,40.8,40.2,41.5,41.0,40.5,41.2,38.5,41.8,43.0,43.5];charts.cSazonal=new Chart(document.getElementById('cSazonal'),{type:'bar',data:{labels:MESES,datasets:[{data:m,backgroundColor:m.map(v=>v>42?'rgba(45,212,191,.8)':v<40?'rgba(248,113,113,.6)':'rgba(59,130,246,.6)'),borderRadius:4,barPercentage:.7}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
 function renderCmpMes(){dc('cCmpMes');const mi=parseInt(document.getElementById('cmpMes').value);const a2=[2022,2023,2024,2025];charts.cCmpMes=new Chart(document.getElementById('cCmpMes'),{type:'bar',data:{labels:a2.map(String),datasets:[{data:a2.map(a=>ICMS_M[a]?.[mi]||null),backgroundColor:['rgba(245,158,11,.8)','rgba(248,113,113,.7)','rgba(45,212,191,.5)',C.a],borderRadius:4,barPercentage:.6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw?.toFixed(2)} bi`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>'R$'+v+'bi'}}}}});}
-function renderTab5(){dc('cRecComp');dc('cRecVar');const est=getFiltered();const tot8=TRIBS.map(t=>R(est.reduce((s,e)=>s+(e[t.key]||0),0),2));const totalGeral=tot8.reduce((a,b)=>a+b,0);document.getElementById('kpiReceitas').innerHTML=TRIBS.map((t,i)=>{const v=tot8[i],vr=R(t.varN-IPCA,2);return`<div class="kcard" style="border-color:${t.cor}22"><div class="kl">${t.label}</div><div class="kv" style="color:${t.cor}">R$ ${fmtBi(v)} bi</div><div class="ks up">${pct(t.varN)} · ${pct(vr)}</div><div class="ktbar"><div class="ktfill" style="width:${R(v/totalGeral*100)}%;background:${t.cor}"></div></div></div>`;}).join('');document.getElementById('legRecComp').innerHTML=TRIBS.map((t,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:7px;height:7px;border-radius:2px;background:${t.cor};display:inline-block"></span>${t.label} ${R(tot8[i]/totalGeral*100,1)}%</span>`).join('');charts.cRecComp=new Chart(document.getElementById('cRecComp'),{type:'doughnut',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:tot8,backgroundColor:TRIBS.map(t=>t.cor),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.raw.toFixed(2)} bi — ${R(c.raw/totalGeral*100,1)}%`}}}}});charts.cRecVar=new Chart(document.getElementById('cRecVar'),{type:'bar',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:TRIBS.map(t=>t.varN),backgroundColor:TRIBS.map(t=>t.varN>IPCA?t.cor+'cc':'rgba(248,113,113,.6)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Nom: +${c.raw.toFixed(1)}% · Real: ${pct(R(c.raw-IPCA,1))}`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}});document.getElementById('tbReceitas').innerHTML=est.sort((a,b)=>b.icms-a.icms).map(e=>{const soma=e.icms+e.ipva+e.itcmd+e.taxas+e.divida+e.fecp+e.multas+e.outras;return`<tr><td style="font-weight:600;cursor:pointer;color:var(--ac)" onclick="drillToUF('${e.uf}')">${e.uf}</td><td class="right mono">${fmtBi(e.icms)}</td><td class="right mono">${fmtBi(e.ipva)}</td><td class="right mono">${fmtBi(e.itcmd)}</td><td class="right mono">${fmtBi(e.taxas)}</td><td class="right mono">${fmtBi(e.divida)}</td><td class="right mono">${e.fecp>0?fmtBi(e.fecp):'—'}</td><td class="right mono">${fmtBi(e.multas)}</td><td class="right mono">${fmtBi(e.outras)}</td><td class="right mono" style="font-weight:500">${fmtBi(soma)}</td><td class="center mono">${R(e.icms/soma*100,1)}%</td></tr>`;}).join('');}
+function renderTab5(){dc('cRecComp');dc('cRecVar');const est=getFiltered();const tribsAtivos=TRIBS.filter(t=>selectedTribs.has(t.key));
+  const tot8=TRIBS.map(t=>selectedTribs.has(t.key)?R(est.reduce((s,e)=>s+(e[t.key]||0),0),2):0);const totalGeral=tot8.reduce((a,b)=>a+(b||0),0);document.getElementById('kpiReceitas').innerHTML=TRIBS.filter((_,i)=>selectedTribs.has(TRIBS[i].key)).map((t,i)=>{const realI=TRIBS.indexOf(t);const v=tot8[realI]||0,vr=R(t.varN-IPCA,2);return`<div class="kcard" style="border-color:${t.cor}22"><div class="kl">${t.label}</div><div class="kv" style="color:${t.cor}">R$ ${fmtBi(v)} bi</div><div class="ks up">${pct(t.varN)} · ${pct(vr)}</div><div class="ktbar"><div class="ktfill" style="width:${R(v/totalGeral*100)}%;background:${t.cor}"></div></div></div>`;}).join('');document.getElementById('legRecComp').innerHTML=TRIBS.map((t,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:7px;height:7px;border-radius:2px;background:${t.cor};display:inline-block"></span>${t.label} ${R(tot8[i]/totalGeral*100,1)}%</span>`).join('');charts.cRecComp=new Chart(document.getElementById('cRecComp'),{type:'doughnut',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:TRIBS.map((t,i)=>tot8[i]||0),backgroundColor:TRIBS.map(t=>t.cor),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,cutout:'55%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${(c.raw||0).toFixed(2)} bi — ${R((c.raw||0)/totalGeral*100,1)}%`}}}}});charts.cRecVar=new Chart(document.getElementById('cRecVar'),{type:'bar',data:{labels:TRIBS.map(t=>t.label),datasets:[{data:TRIBS.map(t=>t.varN),backgroundColor:TRIBS.map(t=>t.varN>IPCA?t.cor+'cc':'rgba(248,113,113,.6)'),borderRadius:4,barPercentage:.65}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`Nom: +${c.raw.toFixed(1)}% · Real: ${pct(R(c.raw-IPCA,1))}`}}},scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v+'%'}},y:{grid:{display:false},ticks:{color:C.tick,font:{size:11}}}}}});document.getElementById('tbReceitas').innerHTML=est.sort((a,b)=>b.icms-a.icms).map(e=>{const soma=e.icms+e.ipva+e.itcmd+e.taxas+e.divida+e.fecp+e.multas+e.outras;return`<tr><td style="font-weight:600;cursor:pointer;color:var(--ac)" onclick="drillToUF('${e.uf}')">${e.uf}</td><td class="right mono">${fmtBi(e.icms)}</td><td class="right mono">${fmtBi(e.ipva)}</td><td class="right mono">${fmtBi(e.itcmd)}</td><td class="right mono">${fmtBi(e.taxas)}</td><td class="right mono">${fmtBi(e.divida)}</td><td class="right mono">${e.fecp>0?fmtBi(e.fecp):'—'}</td><td class="right mono">${fmtBi(e.multas)}</td><td class="right mono">${fmtBi(e.outras)}</td><td class="right mono" style="font-weight:500">${fmtBi(soma)}</td><td class="center mono">${R(e.icms/soma*100,1)}%</td></tr>`;}).join('');}
 
 // ═══ TAB 6 — UPLOAD BANCOS ═══
 function handleFile(evt){const f=evt.target.files[0];if(!f)return;processFile(f);}
@@ -1155,10 +2322,10 @@ function dl(c,n,m){const a=document.createElement('a');a.href=URL.createObjectUR
 const BOM='\uFEFF',dt=()=>new Date().toISOString().slice(0,10);
 function exportCSV(tipo){
   if(tipo==='estados'){const h='uf,regiao,receita_total,icms,ipva,itcmd,taxas,divida_ativa,fecp_fundos,multas,outras,aliq_icms,var_nominal_pct,var_real_pct,periodo,fonte';const rows=getFiltered().map(e=>[e.uf,e.reg,e.tot,e.icms,e.ipva,e.itcmd,e.taxas,e.divida,e.fecp,e.multas,e.outras,e.aliq,e.vn,R(e.vn-IPCA),'Jan-Set 2025','CONFAZ'].join(','));dl(BOM+h+'\n'+rows.join('\n'),`CONFAZ_estados_${dt()}.csv`,'text/csv;charset=utf-8');}
-  else if(tipo==='hist'){const h='ano,icms_nominal_bi,icms_real_bi,receita_total_bi,ipca_pct,var_nominal_pct,var_real_pct,evento';const rows=ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn||'',vr||'',`"${HIST_EVT[a]}"`].join(',')});dl(BOM+h+'\n'+rows.join('\n'),`CONFAZ_historico_${dt()}.csv`,'text/csv;charset=utf-8');}
+  else if(tipo==='hist'){const h='ano,icms_nominal_bi,icms_real_bi,receita_total_bi,ipca_pct,var_nominal_pct,var_real_pct,evento';const rows=ANOS.map(a=>{const vn=p?R((cur.nom-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn||'',vr||'',`"${HIST_EVT[a]}"`].join(',')});dl(BOM+h+'\n'+rows.join('\n'),`CONFAZ_historico_${dt()}.csv`,'text/csv;charset=utf-8');}
 }
-function exportXLSX(){log('Gerando XLSX…','');try{const wb=XLSX.utils.book_new();const w1=XLSX.utils.aoa_to_sheet([['PAINEL ARRECADAÇÃO ESTADUAL — CONFAZ v5'],[`Jan-Set 2025 | Gerado: ${new Date().toLocaleDateString('pt-BR')}`],[],['Indicador','Valor (R$ bi)','Var. Nominal %','Var. Real %'],['Receita Total',441.53,'4,73%',`${R(4.73-IPCA,2)}%`],['ICMS',359.20,'5,31%',`${R(5.31-IPCA,2)}%`],['IPVA',42.80,'6,97%',`${R(6.97-IPCA,2)}%`],['ITCMD',12.40,'22,91%',`${R(22.91-IPCA,2)}%`],['Taxas',27.13,'4,19%',`${R(4.19-IPCA,2)}%`],['Dívida Ativa',8.20,'8,40%',`${R(8.40-IPCA,2)}%`],['FECP/Fundos',2.20,'6,10%',`${R(6.10-IPCA,2)}%`],['Multas/Autos',3.10,'7,20%',`${R(7.20-IPCA,2)}%`]]);XLSX.utils.book_append_sheet(wb,w1,'Resumo');const w2=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR ESTADO'],['UF','Região','Total','ICMS','IPVA','ITCMD','Taxas','Dív.Ativa','FECP','Multas','Outras','Alíq.%','Var.Nom%','Var.Real%'],...getFiltered().sort((a,b)=>b.icms-a.icms).map(e=>[e.uf,e.reg,e.tot,e.icms,e.ipva,e.itcmd,e.taxas,e.divida,e.fecp,e.multas,e.outras,`${e.aliq}%`,`${e.vn}%`,`${R(e.vn-IPCA,2)}%`])]);XLSX.utils.book_append_sheet(wb,w2,'Estados');const w3=XLSX.utils.aoa_to_sheet([['HISTÓRICO ANUAL'],['Ano','ICMS Nom.','ICMS Real','Total','IPCA%','Var.Nom%','Var.Real%','Evento'],...ANOS.map(a=>{const p=HIST_NOM[a-1];const vn=p?R((HIST_NOM[a]-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn?`${vn}%`:'',vr!==null?`${vr}%`:'',HIST_EVT[a]];})]);XLSX.utils.book_append_sheet(wb,w3,'Histórico');if(bancoData.length){const fb=getBancoFiltrado();const w4=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR BANCO'],['ano','mes','uf','tributo','banco','valor'],...fb.map(r=>[r.ano,r.mes,r.uf,r.tributo,r.banco,r.valor])]);XLSX.utils.book_append_sheet(wb,w4,'Bancos');}XLSX.writeFile(wb,`CONFAZ_Dashboard_v5_${dt()}.xlsx`);log('XLSX exportado com sucesso','ok');}catch(e){log(`Erro XLSX: ${e.message}`,'err');}}
-function onPeriodoChange(){log(`Período: ${document.getElementById('gPeriodo').value}`,'w');}
+function exportXLSX(){log('Gerando XLSX…','');try{const wb=XLSX.utils.book_new();const w1=XLSX.utils.aoa_to_sheet([['PAINEL ARRECADAÇÃO ESTADUAL — CONFAZ v5'],[`Jan-Set 2025 | Gerado: ${new Date().toLocaleDateString('pt-BR')}`],[],['Indicador','Valor (R$ bi)','Var. Nominal %','Var. Real %'],['Receita Total',441.53,'4,73%',`${R(4.73-IPCA,2)}%`],['ICMS',359.20,'5,31%',`${R(5.31-IPCA,2)}%`],['IPVA',42.80,'6,97%',`${R(6.97-IPCA,2)}%`],['ITCMD',12.40,'22,91%',`${R(22.91-IPCA,2)}%`],['Taxas',27.13,'4,19%',`${R(4.19-IPCA,2)}%`],['Dívida Ativa',8.20,'8,40%',`${R(8.40-IPCA,2)}%`],['FECP/Fundos',2.20,'6,10%',`${R(6.10-IPCA,2)}%`],['Multas/Autos',3.10,'7,20%',`${R(7.20-IPCA,2)}%`]]);XLSX.utils.book_append_sheet(wb,w1,'Resumo');const w2=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR ESTADO'],['UF','Região','Total','ICMS','IPVA','ITCMD','Taxas','Dív.Ativa','FECP','Multas','Outras','Alíq.%','Var.Nom%','Var.Real%'],...getFiltered().sort((a,b)=>b.icms-a.icms).map(e=>[e.uf,e.reg,e.tot,e.icms,e.ipva,e.itcmd,e.taxas,e.divida,e.fecp,e.multas,e.outras,`${e.aliq}%`,`${e.vn}%`,`${R(e.vn-IPCA,2)}%`])]);XLSX.utils.book_append_sheet(wb,w2,'Estados');const w3=XLSX.utils.aoa_to_sheet([['HISTÓRICO ANUAL'],['Ano','ICMS Nom.','ICMS Real','Total','IPCA%','Var.Nom%','Var.Real%','Evento'],...ANOS.map(a=>{const vn=p?R((cur.nom-p)/p*100):null;const vr=vn!==null?R(vn-HIST_IPCA[a]):null;return[a,HIST_NOM[a],HIST_REAL[a],HIST_TOT[a],HIST_IPCA[a],vn?`${vn}%`:'',vr!==null?`${vr}%`:'',HIST_EVT[a]];})]);XLSX.utils.book_append_sheet(wb,w3,'Histórico');if(bancoData.length){const fb=getBancoFiltrado();const w4=XLSX.utils.aoa_to_sheet([['ARRECADAÇÃO POR BANCO'],['ano','mes','uf','tributo','banco','valor'],...fb.map(r=>[r.ano,r.mes,r.uf,r.tributo,r.banco,r.valor])]);XLSX.utils.book_append_sheet(wb,w4,'Bancos');}XLSX.writeFile(wb,`CONFAZ_Dashboard_v5_${dt()}.xlsx`);log('XLSX exportado com sucesso','ok');}catch(e){log(`Erro XLSX: ${e.message}`,'err');}}
+function onPeriodoChange(){const p=document.getElementById('gPeriodo').value;aplicarPeriodo(p);}
 
 // ═══ BUILD PILLS ═══
 function buildPills(){
@@ -1169,17 +2336,2187 @@ function buildPills(){
 }
 function buildSrcGrid(){const sm={online:`<span class="s-on">● Público</span>`,partial:`<span class="s-par">◑ Parcial</span>`,restricted:`<span class="s-res">✕ Convênio</span>`};document.getElementById('srcGrid').innerHTML=FONTES.map(f=>`<div class="sc"><div style="display:flex;align-items:center;justify-content:space-between"><div class="sn">${f.nome}</div>${sm[f.status]}</div><div class="su">${f.url}</div><div class="sd">${f.desc}</div><div style="font-size:10px;color:var(--mt)">Freq: ${f.freq} · ${f.fmt}</div></div>`).join('');}
 
+
+
+// ════════════════════════════════════════
+// MÓDULO MUNICIPAL v2 — SICONFI
+// ════════════════════════════════════════
+const MUNI_API2 = 'https://apidatalake.tesouro.gov.br/ords/siconfi/tt';
+const MUNI_IBGE2= 'https://servicodados.ibge.gov.br/api/v1/localidades';
+const MC = ['#2dd4bf','#3b82f6','#f59e0b','#a78bfa','#34d399','#f87171','#fbbf24','#94a3b8','#fb923c','#60a5fa'];
+
+// Estado
+let muniEntes={}, muniSel=null, muniDadosAtual=null;
+let muniComparList=[], muniRankData=[], muniHistData={};
+let muniTbDados=[], muniTbSort={col:'acum',asc:false};
+
+function renderTab9(){}
+
+// ── Formato ──
+function mFmt(v){
+  if(v===null||v===undefined||isNaN(+v))return'—';
+  const n=Math.abs(+v);
+  if(n>=1e9)return'R$ '+(+v/1e9).toFixed(2)+'bi';
+  if(n>=1e6)return'R$ '+(+v/1e6).toFixed(2)+'mi';
+  if(n>=1e3)return'R$ '+(+v/1e3).toFixed(1)+'k';
+  return'R$ '+(+v).toFixed(0);
+}
+function mFmtK(v){
+  if(!v)return'0';
+  const n=Math.abs(v);
+  if(n>=1e9)return(v/1e9).toFixed(1)+'bi';
+  if(n>=1e6)return(v/1e6).toFixed(1)+'mi';
+  if(n>=1e3)return(v/1e3).toFixed(0)+'k';
+  return String(v);
+}
+function mN(v){
+  let s=String(v||'').trim().replace(/[^\d.,\-]/g,'');
+  if(!s)return 0;
+  if(s.includes(',')){
+    // BR format: dots=thousands, comma=decimal
+    s=s.replace(/\./g,'').replace(',','.');
+  } else {
+    const dots=s.split('.').length-1;
+    if(dots>1){
+      s=s.replace(/\./g,''); // multiple dots → all thousands
+    } else if(dots===1){
+      const after=s.split('.')[1];
+      if(after&&after.length===3) s=s.replace('.',''); // X.000 → thousands
+      // else single dot = decimal separator
+    }
+  }
+  return parseFloat(s)||0;
+}
+
+// ── Mensagem ──
+function muniMsg(txt,tipo){
+  const el=document.getElementById('muniMsgArea');
+  if(!txt){el.style.display='none';return;}
+  const cor=tipo==='ok'?'var(--ok)':tipo==='err'?'var(--dn)':tipo==='w'?'var(--wn)':'var(--m2)';
+  el.style.display='block';
+  el.innerHTML=`<span style="color:${cor}">${txt}</span>`;
+}
+
+// ── Sub-tabs ──
+function muniTab(tab,btn){
+  ['painel','receitas','evolucao','ranking','mapa','comparativo'].forEach(t=>{
+    const el=document.getElementById('mt-'+t);
+    if(el)el.style.display=t===tab?'block':'none';
+  });
+  document.querySelectorAll('.muni-tab').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  // Lazy render
+  if(tab==='ranking'&&muniRankData.length)muniRenderRanking();
+  if(tab==='mapa'&&muniRankData.length)muniRenderMapa();
+  if(tab==='comparativo')muniComparRender();
+  if(tab==='evolucao'&&muniDadosAtual)muniEvolucao(muniDadosAtual);
+}
+
+// ── Carregar municípios da UF ──
+async function muniCarregarMunicipios(){
+  const uf=document.getElementById('muniUF').value;
+  const inp=document.getElementById('muniInp');
+  inp.value=''; inp.disabled=true; muniSel=null;
+  document.getElementById('muniBtnBuscar').disabled=true;
+  if(!uf){inp.placeholder='Selecione UF primeiro…';return;}
+  inp.placeholder='Carregando…';
+  muniMsg('Carregando municípios de '+uf+'…','');
+
+  if(muniEntes[uf]){
+    inp.disabled=false; inp.placeholder='Digite o nome…';
+    muniMsg('','');
+    return;
+  }
+
+  for(const url of [
+    MUNI_API2+'/entes?tipo_esfera=M&uf='+uf,
+    MUNI_IBGE2+'/estados/'+uf+'/municipios'
+  ]){
+    try{
+      const r=await fetch(url,{signal:AbortSignal.timeout(12000)});
+      if(!r.ok)continue;
+      const d=await r.json();
+      const items=d.items||d;
+      if(!items?.length)continue;
+      muniEntes[uf]=items.map(m=>({
+        nome:String(m.nome_ente||m.nome||'').trim(),
+        cod:String(m.cod_ibge||m.cod_ente||m.id||'')
+      })).filter(m=>m.nome&&m.cod).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+      inp.disabled=false; inp.placeholder='Digite o nome do município…';
+      muniMsg(muniEntes[uf].length+' municípios de '+uf+' carregados ✓','ok');
+      setTimeout(()=>muniMsg('',''),2000);
+      return;
+    }catch(e){}
+  }
+
+  // Fallback embutido
+  const FB={
+    CE:[{nome:'Fortaleza',cod:'2304400'},{nome:'Caucaia',cod:'2303709'},{nome:'Juazeiro do Norte',cod:'2307304'},
+        {nome:'Maracanaú',cod:'2307650'},{nome:'Sobral',cod:'2312908'},{nome:'Crato',cod:'2304202'},
+        {nome:'Iguatu',cod:'2305233'},{nome:'Quixadá',cod:'2311306'},{nome:'Horizonte',cod:'2305654'},
+        {nome:'Itapipoca',cod:'2306405'},{nome:'Maranguape',cod:'2307809'},{nome:'Pacajus',cod:'2310050'}],
+    SP:[{nome:'São Paulo',cod:'3550308'},{nome:'Campinas',cod:'3509502'},{nome:'Santos',cod:'3548100'},
+        {nome:'Ribeirão Preto',cod:'3543402'},{nome:'Sorocaba',cod:'3552205'},{nome:'São Bernardo do Campo',cod:'3548708'},
+        {nome:'Guarulhos',cod:'3518800'},{nome:'Osasco',cod:'3534401'},{nome:'Santo André',cod:'3547809'}],
+    RJ:[{nome:'Rio de Janeiro',cod:'3304557'},{nome:'Niterói',cod:'3303302'},{nome:'Duque de Caxias',cod:'3301702'},
+        {nome:'Nova Iguaçu',cod:'3303500'},{nome:'São Gonçalo',cod:'3304904'},{nome:'Petrópolis',cod:'3303906'}],
+    MG:[{nome:'Belo Horizonte',cod:'3106200'},{nome:'Uberlândia',cod:'3170206'},{nome:'Contagem',cod:'3118601'},
+        {nome:'Juiz de Fora',cod:'3136702'},{nome:'Montes Claros',cod:'3143302'}],
+    BA:[{nome:'Salvador',cod:'2927408'},{nome:'Feira de Santana',cod:'2910800'},{nome:'Vitória da Conquista',cod:'2933307'}],
+    PR:[{nome:'Curitiba',cod:'4106902'},{nome:'Londrina',cod:'4113700'},{nome:'Maringá',cod:'4115200'}],
+    RS:[{nome:'Porto Alegre',cod:'4314902'},{nome:'Caxias do Sul',cod:'4305108'},{nome:'Pelotas',cod:'4314407'}],
+    GO:[{nome:'Goiânia',cod:'5208707'},{nome:'Aparecida de Goiânia',cod:'5201405'},{nome:'Anápolis',cod:'5201108'}],
+    PE:[{nome:'Recife',cod:'2611606'},{nome:'Caruaru',cod:'2604106'},{nome:'Olinda',cod:'2609600'}],
+    AM:[{nome:'Manaus',cod:'1302603'},{nome:'Parintins',cod:'1303403'},{nome:'Itacoatiara',cod:'1301902'}],
+  };
+  if(FB[uf]){
+    muniEntes[uf]=FB[uf];
+    inp.disabled=false; inp.placeholder='Digite o nome…';
+    muniMsg('Lista local (APIs indisponíveis) — '+FB[uf].length+' municípios','w');
+  } else {
+    inp.placeholder='Erro — tente novamente';
+    muniMsg('Não foi possível carregar municípios de '+uf,'err');
+  }
+}
+
+// ── Dropdown ──
+function muniFilterDrop(){
+  const uf=document.getElementById('muniUF').value;
+  const q=document.getElementById('muniInp').value.toLowerCase().trim();
+  const dd=document.getElementById('muniDrop');
+  muniSel=null; document.getElementById('muniBtnBuscar').disabled=true;
+  if(!q||!muniEntes[uf]){dd.style.display='none';return;}
+  const res=muniEntes[uf].filter(m=>m.nome.toLowerCase().includes(q)).slice(0,12);
+  if(!res.length){dd.style.display='none';return;}
+  dd.innerHTML=res.map(m=>`
+    <div onclick="muniEscolher('${m.cod}','${m.nome.replace(/'/g,"\\'")}')"
+      style="padding:8px 12px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--bd);
+             display:flex;justify-content:space-between;align-items:center;transition:background .1s"
+      onmouseover="this.style.background='rgba(45,212,191,.1)'"
+      onmouseout="this.style.background=''">
+      <span style="font-weight:500">${m.nome}</span>
+      <span style="font-size:10px;color:var(--mt);font-family:var(--fm)">${m.cod}</span>
+    </div>`).join('');
+  dd.style.display='block';
+}
+
+function muniEscolher(cod,nome){
+  muniSel={cod,nome};
+  document.getElementById('muniInp').value=nome;
+  document.getElementById('muniDrop').style.display='none';
+  document.getElementById('muniBtnBuscar').disabled=false;
+  log('Municipal: '+nome+' ('+cod+') selecionado','');
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#muniInp')&&!e.target.closest('#muniDrop'))
+    document.getElementById('muniDrop').style.display='none';
+});
+
+// ── Buscar RREO ──
+async function muniBuscar(){
+  if(!muniSel){muniMsg('Selecione um município','w');return;}
+  const ano=document.getElementById('muniAno').value;
+  const per=document.getElementById('muniPer').value;
+  const {cod,nome}=muniSel;
+
+  document.getElementById('muniBtnBuscar').disabled=true;
+  document.getElementById('muniRes').style.display='none';
+  muniMsg('⏳ Conectando SICONFI · '+nome+' · '+ano+' · '+per+'º bimestre…','');
+
+  try{
+    const url=`${MUNI_API2}/rreo?an=${ano}&periodo=${per}&cod_ibge=${cod}&anexo=RREO-Anexo%2003`;
+    const r=await fetch(url,{signal:AbortSignal.timeout(20000)});
+    if(!r.ok)throw new Error('HTTP '+r.status+' — município pode não ter declarado RREO neste período');
+    const data=await r.json();
+    const items=data.items||data||[];
+    if(!items.length)throw new Error('Sem dados · município inadimplente ou sem declaração neste período');
+
+    muniDadosAtual={cod,nome,ano,per,items,uf:document.getElementById('muniUF').value};
+    muniMsg('','');
+    muniRenderPainel(muniDadosAtual);
+    document.getElementById('muniRes').style.display='block';
+    document.getElementById('muniBadge').style.display='inline';
+    document.getElementById('muniBadge').textContent=nome;
+    ['muniBtnCSV','muniBtnXLSX','muniBtnCompar'].forEach(id=>{
+      document.getElementById(id).style.display='inline-flex';
+    });
+    log('Municipal: '+nome+' '+ano+'/'+per+'º — '+items.length+' rubricas ✓','ok');
+    muniTab('painel',document.querySelector('.muni-tab'));
+  }catch(e){
+    muniMsg('⚠ '+e.message+(e.message.includes('fetch')||e.message.includes('Failed')?
+      '<br><span style="color:var(--a3);font-size:10px">💡 Abra via servidor HTTP: <code>python3 -m http.server 8080</code></span>':''),'err');
+    log('Municipal erro: '+e.message,'err');
+  }
+  document.getElementById('muniBtnBuscar').disabled=false;
+}
+
+// ── Extrair rubricas ──
+function muniExtrairRubricas(items){
+  const rows=items.map(i=>{
+    const rubrica=String(i.coluna||i.conta||i.rubrica||i.ds_conta||'').trim();
+    const acum=mN(i.vl_receitas||i.receitas_realizadas_ate_bimestre||i.vl_arrecadado||0);
+    const bim=mN(i.receitas_realizadas_no_bimestre||i.vl_bimestre||0);
+    const prev=mN(i.previsao_atualizada||i.previsao||0);
+    return{rubrica,acum,bim,prev};
+  }).filter(r=>r.rubrica&&r.acum>0).sort((a,b)=>b.acum-a.acum);
+  return rows;
+}
+
+function muniExtrairKPI(rows){
+  const total=rows.length?rows[0].acum:0;
+  const trib=rows.find(r=>r.rubrica.toLowerCase().match(/tributár|tributaria/i));
+  const transf=rows.find(r=>r.rubrica.toLowerCase().match(/transferênc|transferenc/i));
+  const fpm=rows.find(r=>r.rubrica.toLowerCase().match(/fpm|fundo de partic/i));
+  const icmsCota=rows.find(r=>r.rubrica.toLowerCase().match(/icms.*cota|cota.*icms/i));
+  const fundeb=rows.find(r=>r.rubrica.toLowerCase().match(/fundeb/i));
+  const sus=rows.find(r=>r.rubrica.toLowerCase().match(/sus|saúde|saude/i));
+  return{total,trib,transf,fpm,icmsCota,fundeb,sus};
+}
+
+// ── Renderizar Painel ──
+function muniRenderPainel(d){
+  const {nome,ano,per,items}=d;
+  const rows=muniExtrairRubricas(items);
+  const kpi=muniExtrairKPI(rows);
+
+  // KPIs
+  document.getElementById('muniSubComp').textContent=` ${nome} · ${ano}`;
+  document.getElementById('muniKpis').innerHTML=[
+    {l:'Receita Total',v:mFmt(kpi.total),s:`${ano} · ${per}º bimestre`,c:'up'},
+    {l:'Rec. Tributária',v:kpi.trib?mFmt(kpi.trib.acum):'—',s:'impostos próprios',c:'neu'},
+    {l:'Transferências',v:kpi.transf?mFmt(kpi.transf.acum):'—',s:'FPM+ICMS+FUNDEB+SUS',c:'neu'},
+    {l:'FPM',v:kpi.fpm?mFmt(kpi.fpm.acum):'—',s:'Fundo Participação Municípios',c:'neu'},
+  ].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv">${k.v}</div><div class="ks ${k.c}">${k.s}</div></div>`).join('');
+
+  // Composição doughnut — top 7 rubricas
+  const top7=rows.slice(0,7);
+  document.getElementById('muniLeg').innerHTML=top7.map((r,i)=>
+    `<span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${MC[i]};flex-shrink:0"></span><span style="font-size:10px">${r.rubrica.slice(0,24)}</span></span>`
+  ).join('');
+  dc('cMuniComp');
+  if(top7.length){
+    charts.cMuniComp=new Chart(document.getElementById('cMuniComp'),{
+      type:'doughnut',
+      data:{labels:top7.map(r=>r.rubrica),datasets:[{data:top7.map(r=>r.acum),backgroundColor:MC.slice(0,top7.length),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${mFmt(ctx.raw)} (${kpi.total>0?(ctx.raw/kpi.total*100).toFixed(1):'0'}%)`}}}}
+    });
+  }
+
+  // RCL
+  const rcl=rows.find(r=>r.rubrica.toLowerCase().match(/corrente líquida|corrente liquida|rcl/i));
+  document.getElementById('muniRCL').innerHTML=[
+    {l:'Receita Total (maior rubrica)',v:mFmt(kpi.total)},
+    {l:'RCL',v:rcl?mFmt(rcl.acum):'—'},
+    {l:'Rec. Tributária / Total',v:kpi.trib&&kpi.total>0?((kpi.trib.acum/kpi.total)*100).toFixed(1)+'%':'—'},
+    {l:'Transferências / Total',v:kpi.transf&&kpi.total>0?((kpi.transf.acum/kpi.total)*100).toFixed(1)+'%':'—'},
+  ].map(s=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--s2);border-radius:6px;border:1px solid var(--bd)"><span style="font-size:11px;color:var(--mt)">${s.l}</span><strong style="font-family:var(--fm);font-size:12px;color:var(--ac)">${s.v}</strong></div>`).join('');
+
+  // Transferências destaque — cards
+  const trfs=[
+    {label:'FPM',val:kpi.fpm?.acum,cor:'var(--a2)'},
+    {label:'ICMS cota',val:kpi.icmsCota?.acum,cor:'var(--ac)'},
+    {label:'FUNDEB',val:kpi.fundeb?.acum,cor:'var(--a3)'},
+    {label:'SUS/Saúde',val:kpi.sus?.acum,cor:'var(--a5)'},
+  ].filter(t=>t.val);
+  document.getElementById('muniTransf').innerHTML=trfs.map(t=>
+    `<div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:10px 12px">
+      <div style="font-size:10px;color:var(--mt);font-family:var(--fm);text-transform:uppercase;letter-spacing:.06em">${t.label}</div>
+      <div style="font-size:16px;font-weight:600;font-family:var(--fm);color:${t.cor};margin:4px 0">${mFmt(t.val)}</div>
+      <div style="font-size:10px;color:var(--mt)">${kpi.total>0?((t.val/kpi.total)*100).toFixed(1)+'% do total':''}</div>
+    </div>`
+  ).join('');
+
+  // Insights
+  const insights=[];
+  if(kpi.trib&&kpi.total>0){
+    const pTrib=(kpi.trib.acum/kpi.total*100).toFixed(1);
+    const pTransf=kpi.transf?(kpi.transf.acum/kpi.total*100).toFixed(1):'0';
+    if(parseFloat(pTrib)<20)insights.push({ico:'⚠️',t:'Alta dependência de transferências',s:`Rec. própria: ${pTrib}% · Transferências: ${pTransf}%`});
+    if(parseFloat(pTrib)>40)insights.push({ico:'✅',t:'Boa autonomia fiscal',s:`Receita própria representa ${pTrib}% do total`});
+  }
+  if(rows.length>0){
+    const totalPrev=rows.reduce((s,r)=>s+r.prev,0);
+    const totalAcum=rows.reduce((s,r)=>s+r.acum,0);
+    if(totalPrev>0){
+      const exec=(totalAcum/totalPrev*100).toFixed(1);
+      insights.push({ico:'📊',t:'Execução orçamentária',s:`${exec}% da previsão atualizada realizada`});
+    }
+  }
+  const insArea=document.getElementById('muniInsightsArea');
+  if(insights.length){
+    insArea.style.display='block';
+    document.getElementById('muniInsights').innerHTML=insights.map(i=>
+      `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 12px;background:var(--s2);border-radius:8px;border:1px solid var(--bd)">
+        <span style="font-size:14px">${i.ico}</span>
+        <div><div style="font-size:12px;font-weight:500">${i.t}</div><div style="font-size:11px;color:var(--mt)">${i.s}</div></div>
+      </div>`).join('');
+  } else {insArea.style.display='none';}
+
+  // Preencher aba Receitas
+  muniTbDados=rows;
+  muniRenderTabela();
+
+  // Iniciar evolução em background
+  muniEvolucao(d);
+}
+
+// ── Tabela de receitas ──
+function muniFilterTabela(){
+  muniRenderTabela();
+}
+function muniSortTb(col){
+  if(muniTbSort.col===col){
+    muniTbSort.asc=!muniTbSort.asc;
+  } else {
+    muniTbSort.col=col;
+    muniTbSort.asc=false; // first click: descending
+  }
+  // Sort muniTbDados in-place so callers can inspect order
+  muniTbDados.sort((a,b)=>{
+    const v=muniTbSort.col;
+    const cmp=v==='rubrica'?a.rubrica.localeCompare(b.rubrica,'pt-BR'):(a[v]||0)-(b[v]||0);
+    return muniTbSort.asc?cmp:-cmp;
+  });
+  muniRenderTabela();
+}
+function muniRenderTabela(){
+  const q=(document.getElementById('muniTbQ')?.value||'').toLowerCase();
+  const soZero=document.getElementById('muniTbSoZero')?.checked;
+  let rows=[...muniTbDados];
+  if(q)rows=rows.filter(r=>r.rubrica.toLowerCase().includes(q));
+  if(soZero)rows=rows.filter(r=>r.acum>0||r.bim>0);
+  rows.sort((a,b)=>{
+    const v=muniTbSort.col;
+    const cmp=v==='rubrica'?a.rubrica.localeCompare(b.rubrica,'pt-BR'):(a[v]||0)-(b[v]||0);
+    return muniTbSort.asc?cmp:-cmp;
+  });
+  const tot=rows.reduce((s,r)=>s+r.acum,0);
+  const totPrev=rows.reduce((s,r)=>s+r.prev,0);
+  const totBim=rows.reduce((s,r)=>s+r.bim,0);
+  const maxAcum=rows.length?Math.max(...rows.map(r=>r.acum)):1;
+
+  document.getElementById('muniTb').innerHTML=rows.map(r=>{
+    const pct=r.prev>0?(r.acum/r.prev*100).toFixed(1)+'%':'—';
+    const pctCls=r.prev>0?(r.acum/r.prev>=0.8?'bg':r.acum/r.prev>=0.5?'by':'br'):'';
+    const barPct=maxAcum>0?(r.acum/maxAcum*100).toFixed(0):0;
+    return`<tr>
+      <td style="font-size:11px">${r.rubrica}</td>
+      <td class="right mono">${r.prev>0?mFmt(r.prev):'—'}</td>
+      <td class="right mono">${r.bim>0?mFmt(r.bim):'—'}</td>
+      <td class="right mono" style="font-weight:500;color:var(--ac)">${mFmt(r.acum)}</td>
+      <td class="center"><span class="badge ${pctCls}">${pct}</span></td>
+      <td style="min-width:70px"><div style="background:var(--s2);border-radius:3px;height:5px"><div style="width:${barPct}%;height:100%;background:var(--ac);border-radius:3px"></div></div></td>
+    </tr>`;
+  }).join('');
+  document.getElementById('muniTbFoot').innerHTML=`<tr>
+    <td><strong>TOTAL</strong></td>
+    <td class="right mono"><strong>${mFmt(totPrev)}</strong></td>
+    <td class="right mono"><strong>${mFmt(totBim)}</strong></td>
+    <td class="right mono" style="color:var(--ac)"><strong>${mFmt(tot)}</strong></td>
+    <td class="center"><span class="badge">${totPrev>0?((tot/totPrev)*100).toFixed(1)+'%':'—'}</span></td>
+    <td></td>
+  </tr>`;
+  document.getElementById('muniTbInfo').textContent=`${rows.length} rubricas · Clique no cabeçalho para ordenar`;
+  if(muniDadosAtual)document.getElementById('muniTbSub').textContent=` ${muniDadosAtual.nome} · ${muniDadosAtual.ano}`;
+}
+
+// ── Evolução bimestral ──
+async function muniEvolucao(d){
+  document.getElementById('muniEvolSub').textContent=` ${d.nome} · ${d.ano}`;
+  const labels=['1º','2º','3º','4º','5º','6º'];
+  const vals=[], prevVals=[];
+
+  for(let p=1;p<=6;p++){
+    try{
+      const cached=muniHistData[`${d.cod}_${d.ano}_${p}`];
+      if(cached){
+        const rows=muniExtrairRubricas(cached);
+        vals.push(rows.length?rows[0].acum:null);
+        prevVals.push(rows.length?rows.reduce((s,r)=>s+r.prev,0):null);
+        continue;
+      }
+      const r=await fetch(`${MUNI_API2}/rreo?an=${d.ano}&periodo=${p}&cod_ibge=${d.cod}&anexo=RREO-Anexo%2003`,{signal:AbortSignal.timeout(8000)});
+      if(!r.ok){vals.push(null);prevVals.push(null);continue;}
+      const data=await r.json();
+      const items=data.items||data||[];
+      muniHistData[`${d.cod}_${d.ano}_${p}`]=items;
+      const rows=muniExtrairRubricas(items);
+      vals.push(rows.length?rows[0].acum:null);
+      prevVals.push(rows.length?rows.reduce((s,r)=>s+r.prev,0):null);
+    }catch(e){vals.push(null);prevVals.push(null);}
+  }
+
+  dc('cMuniEvol');
+  if(vals.some(v=>v)){
+    charts.cMuniEvol=new Chart(document.getElementById('cMuniEvol'),{
+      type:'bar',
+      data:{labels,datasets:[
+        {label:'Realizado',data:vals,backgroundColor:vals.map(v=>v?'rgba(45,212,191,.75)':'rgba(100,116,139,.2)'),borderRadius:4},
+        {label:'Previsão',data:prevVals,type:'line',borderColor:'rgba(245,158,11,.6)',pointRadius:4,tension:.3,borderDash:[4,3],fill:false}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},
+        plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},
+        scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>mFmtK(v)}}}}
+    });
+  }
+
+  // Variação
+  const vars=vals.map((v,i)=>i===0||!v||!vals[i-1]?null:((v-vals[i-1])/Math.abs(vals[i-1]||1)*100));
+  dc('cMuniEvolVar');
+  charts.cMuniEvolVar=new Chart(document.getElementById('cMuniEvolVar'),{
+    type:'bar',
+    data:{labels:labels.slice(1),datasets:[{label:'Var %',
+      data:vars.slice(1),backgroundColor:vars.slice(1).map(v=>v==null?'transparent':v>=0?'rgba(74,222,128,.7)':'rgba(248,113,113,.7)'),borderRadius:3}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v!=null?v.toFixed(1)+'%':'—'}}}}
+  });
+
+  // Estatísticas
+  const valid=vals.filter(v=>v!=null);
+  const statsEl=document.getElementById('muniEvolStats');
+  if(valid.length){
+    const bestIdx=vals.indexOf(Math.max(...vals.filter(v=>v!=null)));
+    const worstIdx=vals.indexOf(Math.min(...vals.filter(v=>v!=null)));
+    const varAcum=valid.length>1&&valid[0]?((valid[valid.length-1]/valid[0]-1)*100).toFixed(1)+'%':'—';
+    statsEl.innerHTML=[
+      {l:'Melhor bimestre',v:labels[bestIdx]+' · '+mFmt(vals[bestIdx])},
+      {l:'Pior bimestre',v:labels[worstIdx]+' · '+mFmt(vals[worstIdx])},
+      {l:'Var. 1º→'+labels[valid.length-1],v:varAcum},
+      {l:'Bimestres com dados',v:valid.length+'/6'},
+    ].map(s=>`<div style="display:flex;justify-content:space-between;padding:6px 10px;background:var(--s2);border-radius:6px;border:1px solid var(--bd)"><span style="font-size:11px;color:var(--mt)">${s.l}</span><strong style="font-family:var(--fm);font-size:11px;color:var(--ac)">${s.v}</strong></div>`).join('');
+  }
+}
+
+// ── Série histórica ──
+async function muniBuscarHistorico(){
+  if(!muniDadosAtual)return;
+  const {cod,nome}=muniDadosAtual;
+  const anos=[2024,2023,2022,2021,2020];
+  document.getElementById('muniHistStatus').textContent='Buscando série histórica…';
+  const histVals=[];
+
+  for(const ano of anos){
+    try{
+      const r=await fetch(`${MUNI_API2}/rreo?an=${ano}&periodo=6&cod_ibge=${cod}&anexo=RREO-Anexo%2003`,{signal:AbortSignal.timeout(8000)});
+      if(!r.ok){histVals.push(null);continue;}
+      const data=await r.json();
+      const items=data.items||data||[];
+      const rows=muniExtrairRubricas(items);
+      histVals.push(rows.length?rows[0].acum:null);
+    }catch(e){histVals.push(null);}
+  }
+
+  document.getElementById('muniHistStatus').textContent=`Série ${anos[anos.length-1]}–${anos[0]} carregada ✓`;
+  dc('cMuniHist');
+  charts.cMuniHist=new Chart(document.getElementById('cMuniHist'),{
+    type:'line',
+    data:{labels:anos.map(String).reverse(),datasets:[{
+      label:'Receita Total Anual',
+      data:[...histVals].reverse(),
+      borderColor:MC[0],backgroundColor:'rgba(45,212,191,.1)',
+      tension:.3,pointRadius:5,pointBackgroundColor:MC[0],fill:true
+    }]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:C.tick,font:{size:11}}}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>mFmtK(v)}}}}
+  });
+}
+
+// ── Ranking de municípios do estado ──
+async function muniBuscarRanking(){
+  const uf=document.getElementById('muniUF').value;
+  const ano=document.getElementById('muniAno').value;
+  const per=document.getElementById('muniPer').value;
+  if(!uf){muniMsg('Selecione uma UF primeiro','w');return;}
+
+  const statusEl=document.getElementById('muniRankStatus');
+  statusEl.textContent='Buscando municípios…';
+
+  if(!muniEntes[uf]){await muniCarregarMunicipios();}
+  if(!muniEntes[uf]?.length){statusEl.textContent='Erro ao carregar municípios';return;}
+
+  const todos=muniEntes[uf];
+  statusEl.textContent=`Buscando dados de ${todos.length} municípios (pode levar 1–2 min)…`;
+  muniRankData=[];
+
+  // Buscar em lotes de 5 (para não sobrecarregar)
+  const LOTE=5;
+  for(let i=0;i<todos.length;i+=LOTE){
+    const lote=todos.slice(i,i+LOTE);
+    statusEl.textContent=`Buscando ${i+lote.length}/${todos.length}…`;
+    await Promise.all(lote.map(async m=>{
+      try{
+        const r=await fetch(`${MUNI_API2}/rreo?an=${ano}&periodo=${per}&cod_ibge=${m.cod}&anexo=RREO-Anexo%2003`,{signal:AbortSignal.timeout(10000)});
+        if(!r.ok)return;
+        const data=await r.json();
+        const items=data.items||data||[];
+        const rows=muniExtrairRubricas(items);
+        const kpi=muniExtrairKPI(rows);
+        if(kpi.total>0){
+          muniRankData.push({nome:m.nome,cod:m.cod,...kpi,
+            tributaria:kpi.trib?.acum||0,transferencias:kpi.transf?.acum||0,
+            fpm:kpi.fpm?.acum||0,icms:kpi.icmsCota?.acum||0,fundeb:kpi.fundeb?.acum||0});
+        }
+      }catch(e){}
+    }));
+  }
+
+  statusEl.textContent=`${muniRankData.length} municípios com dados · ${ano}/${per}º bimestre`;
+  log('Ranking '+uf+': '+muniRankData.length+' municípios','ok');
+  muniRenderRanking();
+  muniRenderMapa();
+}
+
+function muniRenderRanking(){
+  if(!muniRankData.length)return;
+  const metrica=document.getElementById('muniRankMetrica')?.value||'total';
+  const topN=parseInt(document.getElementById('muniRankN')?.value||'10')||0;
+  const busca=(document.getElementById('muniRankBusca')?.value||'').toLowerCase();
+
+  let data=[...muniRankData].sort((a,b)=>(b[metrica]||0)-(a[metrica]||0));
+  if(busca)data=data.filter(d=>d.nome.toLowerCase().includes(busca));
+  if(topN)data=data.slice(0,topN);
+
+  const tot=muniRankData.reduce((s,d)=>s+(d[metrica]||0),0);
+  const maxV=data.length?data[0][metrica]||1:1;
+
+  dc('cMuniRank');
+  charts.cMuniRank=new Chart(document.getElementById('cMuniRank'),{
+    type:'bar',
+    data:{
+      labels:data.map(d=>d.nome.slice(0,14)),
+      datasets:[{label:metrica,data:data.map(d=>d[metrica]||0),
+        backgroundColor:data.map((_,i)=>MC[i%MC.length]),borderRadius:4}]
+    },
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${mFmt(ctx.raw)} (${tot>0?((ctx.raw/tot)*100).toFixed(1):'0'}%)`}}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>mFmtK(v)}},y:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:9}}}}}
+  });
+
+  document.getElementById('muniRankTb').innerHTML=data.map((d,i)=>{
+    const barPct=maxV>0?((d[metrica]||0)/maxV*100).toFixed(0):0;
+    return`<tr style="${d.cod===muniDadosAtual?.cod?'background:rgba(45,212,191,.06)':''}">
+      <td class="mono" style="font-weight:600;color:var(--mt)">${i+1}</td>
+      <td style="font-weight:${d.cod===muniDadosAtual?.cod?'600':'400'}">${d.nome}</td>
+      <td class="right mono" style="color:var(--ac)">${mFmt(d.total)}</td>
+      <td class="right mono">${mFmt(d.tributaria)}</td>
+      <td class="right mono">${mFmt(d.fpm)}</td>
+      <td class="right mono">${mFmt(d.icms)}</td>
+      <td class="center mono" style="color:var(--mt)">${tot>0?((d[metrica]||0)/tot*100).toFixed(1)+'%':'—'}</td>
+      <td style="min-width:80px"><div style="background:var(--s2);border-radius:3px;height:5px"><div style="width:${barPct}%;height:100%;background:var(--ac);border-radius:3px"></div></div></td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('muniRankInfo').textContent=
+    `${data.length} municípios · Total ${metrica}: ${mFmt(tot)} · Clique "Buscar ranking" para atualizar`;
+}
+
+// ── Mapa de calor ──
+function muniRenderMapa(){
+  if(!muniRankData.length)return;
+  const metrica=document.getElementById('muniRankMetrica')?.value||'total';
+  const data=[...muniRankData].sort((a,b)=>(b[metrica]||0)-(a[metrica]||0));
+  const vals=data.map(d=>d[metrica]||0);
+  const maxV=vals.length?Math.max(...vals):1;
+  const minV=vals.length?Math.min(...vals):0;
+  const tot=vals.reduce((s,v)=>s+v,0);
+
+  document.getElementById('muniMapaSub').textContent=` ${document.getElementById('muniUF').value} · ${data.length} municípios`;
+  document.getElementById('muniMapaStatus').textContent=`Exibindo ${data.length} municípios com dados · Ano ${document.getElementById('muniAno').value}`;
+
+  // Grid de cards — limitado a 50 para performance visual
+  const mostrar=data.slice(0,50);
+  const grid=document.getElementById('muniMapaGrid');
+  grid.innerHTML=mostrar.map((d,i)=>{
+    const v=d[metrica]||0;
+    const pct=maxV>minV?(v-minV)/(maxV-minV):0;
+    const alpha=(0.1+pct*0.85).toFixed(2);
+    const bg=`rgba(45,212,191,${alpha})`;
+    const tc=pct>0.5?'#0b0f1a':'var(--ac)';
+    const isAtual=d.cod===muniDadosAtual?.cod;
+    return`<div onclick="muniEscolherDoRanking('${d.cod}','${d.nome.replace(/'/g,"\\'")}','${d.nome}')"
+      style="background:${bg};color:${tc};border-radius:6px;padding:5px 6px;cursor:pointer;
+             transition:opacity .15s;font-family:var(--fm);text-align:center;min-width:70px;
+             ${isAtual?'outline:2px solid var(--wn);':''}"
+      title="${d.nome}: ${mFmt(v)} (${tot>0?((v/tot)*100).toFixed(1):'0'}%)">
+      <div style="font-size:9px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.nome.slice(0,12)}</div>
+      <div style="font-size:8px;margin-top:2px">${mFmtK(v)}</div>
+    </div>`;
+  }).join('');
+
+  // Legenda
+  document.getElementById('muniMapaLeg').innerHTML='<span>Menor</span>'+
+    ['0.1','0.3','0.55','0.75','0.93'].map(a=>`<div style="width:18px;height:10px;background:rgba(45,212,191,${a});border-radius:3px"></div>`).join('')+
+    '<span>Maior</span><span style="margin-left:12px;color:var(--wn)">⬜ = município atual</span>';
+
+  // Top 5
+  document.getElementById('muniMapaTop5').innerHTML=data.slice(0,5).map((d,i)=>
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--s2);border-radius:6px;border:1px solid var(--bd)">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:12px;font-weight:700;color:var(--mt);font-family:var(--fm);min-width:20px">${i+1}.</span>
+        <span style="font-size:11px;font-weight:500">${d.nome}</span>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:var(--fm);font-size:12px;font-weight:600;color:var(--ac)">${mFmt(d[metrica]||0)}</div>
+        <div style="font-size:10px;color:var(--mt)">${tot>0?((d[metrica]||0)/tot*100).toFixed(1)+'%':''}</div>
+      </div>
+    </div>`
+  ).join('');
+
+  // Distribuição por faixas
+  const faixas=['<1mi','1–5mi','5–20mi','20–100mi','>100mi'];
+  const limites=[0,1e6,5e6,20e6,100e6,Infinity];
+  const contagens=faixas.map((_,i)=>vals.filter(v=>v>=limites[i]&&v<limites[i+1]).length);
+  dc('cMuniMapaDist');
+  charts.cMuniMapaDist=new Chart(document.getElementById('cMuniMapaDist'),{
+    type:'bar',
+    data:{labels:faixas,datasets:[{label:'Municípios',data:contagens,backgroundColor:MC[0]+'aa',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}},y:{grid:{color:C.grid},ticks:{color:C.tick}}}}
+  });
+}
+
+function muniEscolherDoRanking(cod,nome,nomeCompleto){
+  // Selecionar município a partir do mapa
+  muniSel={cod,nome:nomeCompleto};
+  document.getElementById('muniInp').value=nomeCompleto;
+  document.getElementById('muniBtnBuscar').disabled=false;
+  muniBuscar();
+}
+
+// ── Comparativo ──
+function muniAddCompar(){
+  if(!muniDadosAtual)return;
+  const d=muniDadosAtual;
+  if(muniComparList.find(c=>c.cod===d.cod&&c.ano===d.ano)){
+    muniMsg('Este município/ano já está na comparação','w');return;
+  }
+  muniComparList.push({...d,rows:muniExtrairRubricas(d.items),kpi:muniExtrairKPI(muniExtrairRubricas(d.items))});
+  muniComparRender();
+  muniTab('comparativo',document.querySelectorAll('.muni-tab')[5]);
+}
+
+function muniComparLimpar(){muniComparList=[];muniComparRender();}
+
+function muniComparRender(){
+  const badges=document.getElementById('muniComparBadges');
+  badges.innerHTML=muniComparList.map((c,i)=>
+    `<span style="display:flex;align-items:center;gap:5px;background:var(--s2);border:1px solid ${MC[i]};border-radius:6px;padding:3px 9px;font-size:11px;font-family:var(--fm)">
+      <span style="width:8px;height:8px;border-radius:50%;background:${MC[i]};flex-shrink:0"></span>
+      ${c.nome} ${c.ano}
+      <span style="cursor:pointer;color:var(--dn);margin-left:3px" onclick="muniComparList.splice(${i},1);muniComparRender()">✕</span>
+    </span>`).join('');
+  document.getElementById('muniComparBtnDraw').style.display=muniComparList.length>=2?'inline-flex':'none';
+  const painel=document.getElementById('muniComparPainel');
+  if(muniComparList.length>=2)muniComparDrawAll();
+  else painel.style.display='none';
+}
+
+function muniComparDrawAll(){
+  if(muniComparList.length<2)return;
+  const painel=document.getElementById('muniComparPainel');
+  painel.style.display='block';
+  const metrica=document.getElementById('muniComparMetrica')?.value||'total';
+
+  // KPIs comparativos
+  document.getElementById('muniComparKpis').style.gridTemplateColumns=`repeat(${muniComparList.length},minmax(0,1fr))`;
+  document.getElementById('muniComparKpis').innerHTML=muniComparList.map((c,i)=>{
+    const v=c.kpi[metrica]?.acum||c.kpi[metrica]||c[metrica]||0;
+    return`<div class="kcard" style="border-left:3px solid ${MC[i]}">
+      <div class="kl">${c.nome.slice(0,18)}</div>
+      <div class="kv" style="font-size:14px;color:${MC[i]}">${mFmt(v)}</div>
+      <div class="ks neu">${c.ano} · ${c.per}º bimestre</div>
+    </div>`;
+  }).join('');
+
+  // Barras agrupadas
+  const metricas=['total','tributaria','transferencias','fpm','icms','fundeb'];
+  const metLabels=['Total','Tributária','Transfer.','FPM','ICMS','FUNDEB'];
+  dc('cMuniComparBar');
+  charts.cMuniComparBar=new Chart(document.getElementById('cMuniComparBar'),{
+    type:'bar',
+    data:{
+      labels:metLabels,
+      datasets:muniComparList.map((c,i)=>({
+        label:`${c.nome} (${c.ano})`,
+        data:[c.kpi.total,c.kpi.trib?.acum||0,c.kpi.transf?.acum||0,c.kpi.fpm?.acum||0,c.kpi.icmsCota?.acum||0,c.kpi.fundeb?.acum||0],
+        backgroundColor:MC[i]+'aa',borderColor:MC[i],borderWidth:1.5,borderRadius:4
+      }))
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}},
+              y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>mFmtK(v)}}}}
+  });
+
+  // Doughnut participação
+  const metVals=muniComparList.map(c=>{
+    const mk=metrica;
+    return c.kpi[mk]?.acum||c.kpi[mk]||c[mk]||0;
+  });
+  const totComp=metVals.reduce((s,v)=>s+v,0);
+  document.getElementById('muniComparDoughLeg').innerHTML=muniComparList.map((c,i)=>
+    `<span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${MC[i]};flex-shrink:0"></span><span style="font-size:10px">${c.nome.slice(0,16)}</span></span>`
+  ).join('');
+  dc('cMuniComparDough');
+  charts.cMuniComparDough=new Chart(document.getElementById('cMuniComparDough'),{
+    type:'doughnut',
+    data:{labels:muniComparList.map(c=>c.nome),datasets:[{data:metVals,backgroundColor:MC.slice(0,muniComparList.length),borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},
+      tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${mFmt(ctx.raw)} (${totComp>0?((ctx.raw/totComp)*100).toFixed(1):'0'}%)`}}}}
+  });
+
+  // Tabela comparativa
+  const rowMets=[
+    {label:'Receita Total',fn:c=>c.kpi.total},
+    {label:'Rec. Tributária',fn:c=>c.kpi.trib?.acum||0},
+    {label:'FPM',fn:c=>c.kpi.fpm?.acum||0},
+    {label:'ICMS cota',fn:c=>c.kpi.icmsCota?.acum||0},
+    {label:'FUNDEB',fn:c=>c.kpi.fundeb?.acum||0},
+    {label:'SUS/Saúde',fn:c=>c.kpi.sus?.acum||0},
+    {label:'Transferências',fn:c=>c.kpi.transf?.acum||0},
+  ];
+  document.getElementById('muniComparThead').innerHTML=
+    `<tr><th>Métrica</th>${muniComparList.map((c,i)=>`<th class="right" style="color:${MC[i]}">${c.nome.slice(0,14)}<br><span style="font-weight:400;font-size:10px;color:var(--mt)">${c.ano}/${c.per}º</span></th>`).join('')}</tr>`;
+  document.getElementById('muniComparTb').innerHTML=rowMets.map(rm=>{
+    const vals=muniComparList.map(c=>rm.fn(c));
+    const maxV=Math.max(...vals);
+    return`<tr>
+      <td style="font-size:11px;font-weight:500">${rm.label}</td>
+      ${vals.map((v,i)=>`<td class="right mono" style="color:${v===maxV&&v>0?MC[i]:'var(--tx)'};font-weight:${v===maxV&&v>0?600:400}">${mFmt(v)}</td>`).join('')}
+    </tr>`;
+  }).join('');
+}
+
+// ── Export ──
+function muniExportCSV(){
+  if(!muniDadosAtual)return;
+  const {nome,ano,per}=muniDadosAtual;
+  const h='rubrica,previsao_atualizada,no_bimestre,acumulada';
+  const rows=muniTbDados.map(r=>`"${r.rubrica.replace(/"/g,'')}",${r.prev},${r.bim},${r.acum}`);
+  dl('\uFEFF'+h+'\n'+rows.join('\n'),`SICONFI_${nome.replace(/ /g,'_')}_${ano}_bim${per}.csv`,'text/csv;charset=utf-8');
+  log('Municipal CSV: '+nome+' '+ano,'ok');
+}
+function muniExportXLSX(){
+  if(!muniDadosAtual)return;
+  const {nome,ano,per}=muniDadosAtual;
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([
+    ['Rubrica','Previsão Atualizada','No Bimestre','Acumulada','% Previsto'],
+    ...muniTbDados.map(r=>[r.rubrica,r.prev,r.bim,r.acum,r.prev>0?+(r.acum/r.prev*100).toFixed(1):null])
+  ]);
+  XLSX.utils.book_append_sheet(wb,ws,'Receitas');
+  XLSX.writeFile(wb,`SICONFI_${nome.replace(/ /g,'_')}_${ano}_bim${per}.xlsx`);
+  log('Municipal XLSX: '+nome+' '+ano,'ok');
+}
+
+// ════════════════════════════════════════
+// UPLOAD BOLETIM CONFAZ
+// ════════════════════════════════════════
+let _confazDados = null;
+
+function confazSt(txt, tipo) {
+  const el = document.getElementById('confazSt');
+  if(!txt){ el.style.display='none'; return; }
+  const cor = tipo==='ok'?'var(--ok)':tipo==='err'?'var(--dn)':tipo==='w'?'var(--wn)':'var(--m2)';
+  el.style.display = 'block';
+  el.innerHTML = `<span style="color:${cor}">${txt}</span>`;
+}
+
+function confazReset() {
+  _confazDados = null;
+  document.getElementById('confazPrev').style.display = 'none';
+  document.getElementById('confazSt').style.display   = 'none';
+  document.getElementById('confazFI').value = '';
+}
+
+function confazProcessar(file) {
+  if(!file) return;
+  confazSt('⏳ Lendo ' + file.name + '…', '');
+  document.getElementById('confazPrev').style.display = 'none';
+  log('Importando: ' + file.name, '');
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      let rows = [];
+      if(file.name.toLowerCase().endsWith('.csv')) {
+        rows = _confazParseCSV(ev.target.result);
+      } else {
+        const wb = XLSX.read(ev.target.result, {type:'array', raw:false});
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const raw = XLSX.utils.sheet_to_json(ws, {defval:''});
+        rows = raw.map(_confazNorm).filter(Boolean);
+      }
+      if(!rows.length) throw new Error('Nenhum registro válido encontrado. Verifique as colunas do arquivo.');
+      _confazDados = rows;
+
+      // Estatísticas
+      const ufs  = [...new Set(rows.map(r=>r.uf))].sort();
+      const anos = [...new Set(rows.map(r=>r.ano))].filter(Boolean).sort();
+      const meses= [...new Set(rows.map(r=>r.mes))].filter(Boolean).sort();
+      const totICMS  = rows.reduce((s,r)=>s+r.icms, 0);
+      const totTotal = rows.reduce((s,r)=>s+r.total||r.icms+r.ipva+r.itcmd+r.taxas, 0);
+
+      confazSt('✓ ' + rows.length + ' registros · ' + ufs.length + ' UFs · ' + anos.join(', '), 'ok');
+      log('CONFAZ: ' + rows.length + 'reg · ' + ufs.length + ' UFs · anos: ' + anos.join(','), 'ok');
+
+      // KPIs preview
+      document.getElementById('confazPrevKpis').innerHTML = [
+        {l:'Registros',    v: rows.length,          s: ufs.length + ' estados'},
+        {l:'ICMS total',   v: _cFmt(totICMS),        s: 'soma do arquivo'},
+        {l:'Receita total',v: _cFmt(totTotal),        s: 'todos tributos'},
+        {l:'Período',      v: anos[0]+'–'+(anos[anos.length-1]||'?'), s: meses.length + ' meses'},
+      ].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv" style="font-size:14px">${k.v}</div><div class="ks neu">${k.s}</div></div>`).join('');
+
+      // Tabela preview
+      document.getElementById('confazPrevTb').innerHTML = rows.slice(0,12).map(r=>
+        `<tr>
+          <td class="mono" style="font-weight:500">${r.uf}</td>
+          <td class="mono">${r.ano||'—'}</td>
+          <td class="mono">${r.mes||'—'}</td>
+          <td class="right mono">${_cFmt(r.icms)}</td>
+          <td class="right mono">${_cFmt(r.ipva)}</td>
+          <td class="right mono">${_cFmt(r.itcmd)}</td>
+          <td class="right mono">${_cFmt(r.total)}</td>
+        </tr>`
+      ).join('');
+
+      document.getElementById('confazPrev').style.display = 'block';
+    } catch(e) {
+      confazSt('⚠ ' + e.message, 'err');
+      log('Erro import: ' + e.message, 'err');
+    }
+  };
+  file.name.toLowerCase().endsWith('.csv')
+    ? reader.readAsText(file, 'UTF-8')
+    : reader.readAsArrayBuffer(file);
+}
+
+function _confazNorm(r) {
+  const keys = Object.keys(r);
+  const get = (...names) => {
+    for(const n of names) {
+      const k = keys.find(k2 => k2.toLowerCase().replace(/[\s_\-]/g,'') === n.toLowerCase().replace(/[\s_\-]/g,''));
+      if(k !== undefined && r[k] !== '') return r[k];
+    }
+    return null;
+  };
+  const num = v => {
+    if(v === null || v === undefined || v === '') return 0;
+    return parseFloat(String(v).replace(/\./g,'').replace(',','.').replace(/[^\d\.\-]/g,'')) || 0;
+  };
+
+  const uf = (get('uf','estado','sg_uf','UF','Estado')||'').toString().trim().toUpperCase().slice(0,2);
+  if(uf.length !== 2) return null;
+
+  const icms  = num(get('icms','ICMS','vlr_icms','vl_icms'));
+  const ipva  = num(get('ipva','IPVA','vlr_ipva'));
+  const itcmd = num(get('itcmd','itcd','ITCMD','ITCD','vlr_itcmd'));
+  const taxas = num(get('taxas','taxas_estaduais','taxa','TAXAS'));
+  const total = num(get('total','receita_total','Total','TOTAL','vlr_total')) || icms+ipva+itcmd+taxas;
+
+  return {
+    uf,
+    ano:  parseInt(get('ano','year','Ano','ANO','exercicio')||0) || null,
+    mes:  parseInt(get('mes','month','Mes','MES','nr_mes')||0)   || null,
+    icms, ipva, itcmd, taxas, total
+  };
+}
+
+function _confazParseCSV(text) {
+  const lines = text.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+  if(lines.length < 2) return [];
+  const sep = lines[0].includes(';') ? ';' : ',';
+  const header = lines[0].split(sep).map(h=>h.trim().replace(/"/g,''));
+  return lines.slice(1)
+    .map(line => {
+      const cols = line.split(sep).map(c=>c.trim().replace(/"/g,''));
+      const obj = {};
+      header.forEach((h,i) => { obj[h] = cols[i]||''; });
+      return obj;
+    })
+    .map(_confazNorm)
+    .filter(Boolean);
+}
+
+function _cFmt(v) {
+  if(!v) return '—';
+  const n = Math.abs(v);
+  if(n >= 1e9) return 'R$ ' + (v/1e9).toFixed(2) + 'bi';
+  if(n >= 1e6) return 'R$ ' + (v/1e6).toFixed(2) + 'mi';
+  if(n >= 1e3) return 'R$ ' + (v/1e3).toFixed(0) + 'k';
+  return 'R$ ' + v.toFixed(0);
+}
+
+function confazAplicar() {
+  if(!_confazDados?.length) return;
+  const rows = _confazDados;
+
+  // Agrupar por UF (soma de todos os meses/anos do arquivo)
+  const byUF = {};
+  rows.forEach(r => {
+    if(!byUF[r.uf]) byUF[r.uf] = {icms:0,ipva:0,itcmd:0,taxas:0,total:0,n:0};
+    byUF[r.uf].icms  += r.icms;
+    byUF[r.uf].ipva  += r.ipva;
+    byUF[r.uf].itcmd += r.itcmd;
+    byUF[r.uf].taxas += r.taxas;
+    byUF[r.uf].total += r.total;
+    byUF[r.uf].n++;
+  });
+
+  // Detectar escala: reais (~1e9 por UF), milhões, bilhões
+  const amostra = Object.values(byUF)[0]?.icms || 0;
+  let div = 1e9; // padrão: dados em reais → converter pra bilhões
+  if(amostra > 1e12)      div = 1e12;
+  else if(amostra > 1e9)  div = 1e9;
+  else if(amostra > 1e6)  div = 1e6;
+  else if(amostra > 500)  div = 1e3;   // dados em milhões
+  else if(amostra > 0.1)  div = 1;     // já em bilhões
+
+  let atualizados = 0, semDados = [];
+  ESTADOS.forEach(e => {
+    const d = byUF[e.uf];
+    if(!d) { semDados.push(e.uf); return; }
+    // Salvar base original antes de sobrescrever
+    if(!e._base) e._base = {tot:e.tot,icms:e.icms,ipva:e.ipva,itcmd:e.itcmd,taxas:e.taxas,vn:e.vn,divida:e.divida,fecp:e.fecp,multas:e.multas,outras:e.outras};
+    e.icms  = +(d.icms /div).toFixed(2);
+    e.ipva  = +(d.ipva /div).toFixed(2);
+    e.itcmd = +(d.itcmd/div).toFixed(2);
+    e.taxas = +(d.taxas/div).toFixed(2);
+    const tot = d.total > 0 ? d.total/div : e.icms+e.ipva+e.itcmd+e.taxas+(e.divida||0)+(e.fecp||0)+(e.multas||0)+(e.outras||0);
+    e.tot = +tot.toFixed(2);
+    atualizados++;
+  });
+
+  // Calcular totais nacionais para atualizar o badge
+  const totICMS  = ESTADOS.reduce((s,e)=>s+e.icms, 0);
+  const totTotal = ESTADOS.reduce((s,e)=>s+e.tot,  0);
+  const anos = [...new Set(rows.map(r=>r.ano))].filter(Boolean).sort();
+  const meses= [...new Set(rows.map(r=>r.mes))].filter(Boolean).sort();
+  const periodoStr = anos.length
+    ? (meses.length
+        ? `Jan–${['','Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][Math.max(...meses)]||'?'} ${anos[anos.length-1]}`
+        : String(anos[anos.length-1]))
+    : 'Importado';
+
+  // Atualizar footer e badge
+  document.getElementById('ftTot').textContent  = 'Total: R$ ' + totTotal.toFixed(1) + ' bi';
+  document.getElementById('ftICMS').textContent = 'ICMS: R$ '  + totICMS.toFixed(1)  + ' bi';
+  const badge = document.getElementById('periodoBadge');
+  if(badge) badge.textContent = periodoStr;
+  const fonte = document.getElementById('periodoFonte');
+  if(fonte) fonte.textContent = 'Importado: ' + new Date().toLocaleString('pt-BR').slice(0,16);
+
+  // Adicionar período ao seletor se não existir
+  const sel = document.getElementById('gPeriodo');
+  const optId = 'importado';
+  if(!sel.querySelector(`option[value="${optId}"]`)) {
+    const opt = document.createElement('option');
+    opt.value = optId; opt.textContent = periodoStr + ' (importado)';
+    sel.appendChild(opt);
+  }
+  sel.value = optId;
+
+  // Renderizar
+  renderAll();
+  setStatus(true, periodoStr + ' importado');
+  log('CONFAZ importado · ' + atualizados + ' estados · período: ' + periodoStr + (semDados.length?' · sem dados: '+semDados.join(','):''), 'ok');
+
+  if(semDados.length) confazSt('✓ Aplicado · ' + atualizados + ' estados. Sem dados para: ' + semDados.join(', '), 'w');
+  else confazSt('✓ Dashboard atualizado · ' + atualizados + ' estados · ' + periodoStr, 'ok');
+}
+
+// Template download
+function confazBaixarTemplate() {
+  const UFS = ['AC','AL','AM','AP','BA','CE','DF','ES','GO','MA','MG','MS','MT',
+               'PA','PB','PE','PI','PR','RJ','RN','RO','RR','RS','SC','SE','SP','TO'];
+  const MESES_N = [1,2,3,4,5,6,7,8,9,10,11,12];
+  const wb = XLSX.utils.book_new();
+  const rows = [['uf','ano','mes','icms','ipva','itcmd','taxas','total']];
+  UFS.forEach(uf => MESES_N.forEach(m => rows.push([uf,2025,m,'','','','',''])));
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:5},{wch:6},{wch:5},{wch:14},{wch:12},{wch:12},{wch:12},{wch:14}];
+  XLSX.utils.book_append_sheet(wb, ws, 'Boletim_2025');
+
+  // Aba instruções
+  const wsi = XLSX.utils.aoa_to_sheet([
+    ['TEMPLATE — Boletim CONFAZ · Confaz-Brasil · EDP Sistemas'],[''],
+    ['INSTRUÇÕES:'],
+    ['1. Preencha os valores em REAIS (R$) — ex: 108060000000 para R$ 108,06 bi'],
+    ['   OU em BILHÕES — ex: 108.06 (o sistema detecta automaticamente)'],
+    ['2. Colunas obrigatórias: uf, ano, icms'],
+    ['3. Deixe em branco meses não publicados'],
+    ['4. Fonte: confaz.fazenda.gov.br/boletim-de-arrecadacao-dos-tributos-estaduais'],
+  ]);
+  XLSX.utils.book_append_sheet(wb, wsi, 'Instruções');
+  XLSX.writeFile(wb, 'Template_CONFAZ_2025.xlsx');
+  log('Template baixado: Template_CONFAZ_2025.xlsx','ok');
+}
+
+
+
+// ════════════════════════════════════════════════════
+// EXPLORADOR DE DADOS v2 — espelhado no DataHub v3.4
+// ════════════════════════════════════════════════════
+
+// Estado
+const EXPL = {
+  headers: [],      // nomes das colunas
+  colTypes: {},     // {colName: 'number'|'text'|'date'|'boolean'...}
+  rows: [],         // array de arrays (igual DataHub)
+  filtered: [],     // após filtros
+  sortCol: -1,
+  sortDir: 'asc',
+  fileName: '',
+  visao: 'resumo',
+  tblSortCol: -1,
+  tblSortDir: 'asc',
+};
+const EC2=['#2dd4bf','#3b82f6','#f59e0b','#a78bfa','#34d399','#f87171','#fbbf24','#94a3b8','#fb923c','#60a5fa','#e879f9','#4ade80'];
+
+function renderTab10(){}  // lazy
+
+// ─── Detecção de tipo (igual DataHub) ───
+function explDetectTypes(headers, rows){
+  const types={};
+  headers.forEach((h,hi)=>{
+    const vals=rows.map(r=>r[hi]).filter(v=>v!==null&&v!==undefined&&v!=='');
+    if(!vals.length){types[h]='text';return;}
+    const s=vals.slice(0,50).map(v=>String(v).trim());
+    if(s.every(v=>/^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/.test(v))){types[h]='cpf';return;}
+    if(s.every(v=>/^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}$/.test(v))){types[h]='cnpj';return;}
+    if(s.every(v=>/^[^@]+@[^@]+\.[^@]+$/.test(v))){types[h]='email';return;}
+    if(s.every(v=>['true','false','sim','não','nao','1','0','s','n'].includes(v.toLowerCase()))){types[h]='boolean';return;}
+    if(s.every(v=>/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$|^\d{4}-\d{2}-\d{2}$/.test(v))){types[h]='date';return;}
+    if(s.every(v=>!isNaN(v.replace(/\./g,'').replace(',','.'))&&v!=='')){types[h]='number';return;}
+    types[h]='text';
+  });
+  return types;
+}
+
+// ─── Upload / Drop ───
+document.getElementById('explDZ').addEventListener('dragover',e=>{e.preventDefault();});
+
+function explProcessar(file){
+  if(!file)return;
+  explSt('⏳ Lendo '+file.name+'…');
+  EXPL.fileName=file.name;
+
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    try{
+      let headers=[], rows=[];
+      if(file.name.toLowerCase().endsWith('.csv')){
+        // Parse CSV robusto: detectar separador ; ou ,
+        const txt=ev.target.result.replace(/^\uFEFF/,''); // strip BOM
+        const lines=txt.replace(/\r/g,'').split('\n').filter(l=>l.trim());
+        if(lines.length<2) throw new Error('Arquivo CSV vazio ou sem dados');
+        const sep=lines[0].includes(';')?';':',';
+        headers=lines[0].split(sep).map(h=>h.trim().replace(/^"|"$/g,''));
+        rows=lines.slice(1).map(line=>{
+          // Handle quoted fields
+          const cols=[];
+          let cur='',inQ=false;
+          for(let i=0;i<line.length;i++){
+            if(line[i]==='"'){inQ=!inQ;}
+            else if(line[i]===sep&&!inQ){cols.push(cur.trim());cur='';}
+            else cur+=line[i];
+          }
+          cols.push(cur.trim());
+          return headers.map((_,i)=>cols[i]?.replace(/^"|"$/g,'')||'');
+        }).filter(r=>r.some(c=>c!==''));
+      } else {
+        // XLSX
+        const wb=XLSX.read(ev.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+        if(!raw.length) throw new Error('Planilha vazia');
+        headers=raw[0].map(String);
+        rows=raw.slice(1).filter(r=>r.some(c=>c!==''));
+        // Converter para strings para normalização uniforme
+        rows=rows.map(r=>headers.map((_,i)=>r[i]!==undefined&&r[i]!==null?String(r[i]):''));
+      }
+
+      // Normalizar numéricos: remover separadores de milhar brasileiros
+      // Ex: "1.234.567,89" → 1234567.89
+      const numConv=(v)=>{
+        const s=String(v).trim();
+        // Formato BR: 1.234,56
+        if(/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) return s.replace(/\./g,'').replace(',','.');
+        // Formato com vírgula decimal: 1234,56
+        if(/^\d+(,\d+)$/.test(s)) return s.replace(',','.');
+        return s;
+      };
+      rows=rows.map(r=>r.map(numConv));
+
+      EXPL.headers=headers;
+      EXPL.colTypes=explDetectTypes(headers,rows);
+      EXPL.rows=rows;
+      EXPL.filtered=[...rows];
+      EXPL.sortCol=-1; EXPL.tblSortCol=-1;
+
+      explInicializar();
+    }catch(e){
+      explSt('⚠ '+e.message,'err');
+      log('Explorador erro: '+e.message,'err');
+    }
+  };
+  file.name.toLowerCase().endsWith('.csv')
+    ?reader.readAsText(file,'UTF-8')
+    :reader.readAsArrayBuffer(file);
+}
+
+function explUsarCONFAZ(){
+  // Converter ESTADOS embarcados para formato rows/headers
+  const h=['uf','regiao','icms','ipva','itcmd','taxas','divida_ativa','fecp','multas','outras','total','var_nom_pct','aliq_icms'];
+  const rows=ESTADOS.map(e=>[e.uf,e.reg,String(e.icms),String(e.ipva),String(e.itcmd),String(e.taxas),
+    String(e.divida),String(e.fecp),String(e.multas),String(e.outras),String(e.tot),String(e.vn),String(e.aliq)]);
+  EXPL.headers=h;
+  EXPL.colTypes=explDetectTypes(h,rows);
+  EXPL.rows=rows;
+  EXPL.filtered=[...rows];
+  EXPL.fileName='Dados CONFAZ embarcados ('+periodoAtivo+')';
+  explInicializar();
+}
+
+// ─── Inicializar ───
+function explInicializar(){
+  const numCols=EXPL.headers.filter(h=>EXPL.colTypes[h]==='number');
+  const catCols=EXPL.headers.filter(h=>EXPL.colTypes[h]!=='number');
+
+  document.getElementById('explUploadArea').style.display='none';
+  document.getElementById('explStatus').style.display='none';
+  document.getElementById('explPainel').style.display='block';
+  document.getElementById('explBtnReset').style.display='inline-flex';
+  document.getElementById('explBtnExport').style.display='inline-flex';
+
+  const badge=document.getElementById('explBadge');
+  badge.style.display='inline';
+  badge.textContent=EXPL.rows.length+' registros';
+
+  // Info do arquivo
+  document.getElementById('explFileInfo').innerHTML=
+    `<strong>📂 ${EXPL.fileName}</strong>
+     <span style="margin:0 6px;color:var(--bd)">·</span>${EXPL.rows.length} linhas
+     <span style="margin:0 6px;color:var(--bd)">·</span>${EXPL.headers.length} colunas
+     <span style="margin:0 6px;color:var(--bd)">·</span><span style="color:var(--ac)">${numCols.length} numéricas</span>
+     <span style="margin:0 6px;color:var(--bd)">·</span><span style="color:var(--a3)">${catCols.length} categóricas</span>`;
+
+  // Mapeamento de colunas
+  explBuildMappingGrid();
+
+  // Filtros dinâmicos
+  _explFiltros=[];
+  explBuildFiltros();
+
+  // Preencher selects de todas as visões
+  explPopularSelects();
+
+  // Renderizar visão inicial
+  explVer('resumo',document.querySelector('.expl-vbtn'));
+  log('Explorador: '+EXPL.rows.length+' registros · '+EXPL.headers.length+' colunas','ok');
+}
+
+function explSt(txt,tipo){
+  const el=document.getElementById('explStatus');
+  el.style.display=txt?'block':'none';
+  const cor=tipo==='err'?'var(--dn)':tipo==='ok'?'var(--ok)':'var(--m2)';
+  el.innerHTML=`<span style="color:${cor}">${txt}</span>`;
+}
+
+function explReset(){
+  Object.assign(EXPL,{headers:[],colTypes:{},rows:[],filtered:[],sortCol:-1,tblSortCol:-1,fileName:'',visao:'resumo'});
+  _explFiltros=[];
+  document.getElementById('explUploadArea').style.display='block';
+  document.getElementById('explPainel').style.display='none';
+  document.getElementById('explBtnReset').style.display='none';
+  document.getElementById('explBtnExport').style.display='none';
+  document.getElementById('explBadge').style.display='none';
+  document.getElementById('explFI').value='';
+  ['cExplDist','cExplTop','cExplGr','cExplRk','cExplEv','cExplEvVar','cExplSc','cExplMapaReg','cExplResGr'].forEach(id=>{dc(id);});
+}
+
+// ─── Mapeamento de colunas ───
+// ─── Filtros colapsável toggle ───
+function explToggleFiltros(hdr){
+  const p=document.getElementById('explFiltPainel');
+  const ch=document.getElementById('explFiltChevron');
+  const open=p.style.display==='none';
+  p.style.display=open?'block':'none';
+  if(ch)ch.style.transform=open?'rotate(180deg)':'rotate(0deg)';
+}
+
+// ─── Rebuild filter UI when data loads ───
+function explBuildFiltrosUI(){
+  const h=EXPL.headers;
+  if(!h.length)return;
+  // Populate "add filter" column selector
+  const addCol=document.getElementById('explFiltAddCol');
+  if(addCol) addCol.innerHTML=h.map(c=>`<option value="${c}">${c}</option>`).join('');
+  // Quick-filters per column (first 6 cols, auto-typed)
+  const colsEl=document.getElementById('explFiltCols');
+  if(!colsEl)return;
+  const show=h.slice(0,6);
+  colsEl.innerHTML=show.map(col=>{
+    const t=EXPL.colTypes[col]||'text';
+    const isNum=t==='number';
+    const vals=isNum?[]:[...new Set(EXPL.rows.map(r=>r[EXPL.headers.indexOf(col)]).filter(v=>v!==''))].sort().slice(0,50);
+    return`<div>
+      <span class="filter-label" title="${col}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block">${col}</span>
+      ${isNum
+        ?`<div style="display:flex;gap:4px;margin-top:4px">
+            <input class="inp" type="number" placeholder="mín" id="exf_min_${col.replace(/\W/g,'_')}" oninput="explAplicarFiltros()" style="width:50%">
+            <input class="inp" type="number" placeholder="máx" id="exf_max_${col.replace(/\W/g,'_')}" oninput="explAplicarFiltros()" style="width:50%">
+          </div>`
+        :vals.length<=20
+          ?`<select class="sel" id="exf_sel_${col.replace(/\W/g,'_')}" onchange="explAplicarFiltros()" style="width:100%;margin-top:4px">
+              <option value="">Todos</option>
+              ${vals.map(v=>`<option>${v}</option>`).join('')}
+            </select>`
+          :`<input class="inp" id="exf_txt_${col.replace(/\W/g,'_')}" placeholder="Filtrar…" oninput="explAplicarFiltros()" style="width:100%;margin-top:4px">`
+      }
+    </div>`;
+  }).join('');
+}
+
+// Filtros livres adicionados
+let _explFiltros=[];
+function explAdicionarFiltro(){
+  const col=document.getElementById('explFiltAddCol').value;
+  const op=document.getElementById('explFiltAddOp').value;
+  const val=document.getElementById('explFiltAddVal').value;
+  if(!col)return;
+  _explFiltros.push({col,op,val,id:Date.now()});
+  document.getElementById('explFiltAddVal').value='';
+  explRenderFiltrosAtivos();
+  explAplicarFiltros();
+}
+function explRemoverFiltro(id){
+  _explFiltros=_explFiltros.filter(f=>f.id!==id);
+  explRenderFiltrosAtivos();
+  explAplicarFiltros();
+}
+function explRenderFiltrosAtivos(){
+  const el=document.getElementById('explFiltAtivos');
+  if(!el)return;
+  el.innerHTML=_explFiltros.map(f=>`
+    <span style="display:flex;align-items:center;gap:5px;background:var(--s2);border:1px solid var(--a2);
+      border-radius:6px;padding:3px 9px;font-size:11px;font-family:var(--fm)">
+      <span style="color:var(--a2)">${f.col}</span>
+      <span style="color:var(--mt)">${f.op}</span>
+      <span>${f.val||'—'}</span>
+      <span onclick="explRemoverFiltro(${f.id})" style="cursor:pointer;color:var(--dn);margin-left:2px">✕</span>
+    </span>`).join('');
+  const badge=document.getElementById('explFiltBadge');
+  const btnLimpar=document.getElementById('explBtnLimpar');
+  if(badge){badge.textContent=_explFiltros.length+' filtro'+(+_explFiltros.length!==1?'s':'');badge.style.display=_explFiltros.length?'inline':'none';}
+  if(btnLimpar)btnLimpar.style.display=_explFiltros.length?'inline-flex':'none';
+}
+
+function explToggleMapping(){
+  const el=document.getElementById('explMappingArea');
+  el.style.display=el.style.display==='none'?'block':'none';
+}
+function explBuildMappingGrid(){
+  const TYPE_OPTS=['number','text','date','boolean','cpf','cnpj','email'];
+  const TYPE_ICONS={number:'#',text:'A',date:'📅',boolean:'T/F',cpf:'CPF',cnpj:'CNPJ',email:'@'};
+  document.getElementById('explMappingGrid').innerHTML=EXPL.headers.map(h=>{
+    const t=EXPL.colTypes[h]||'text';
+    return`<div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:8px">
+      <div style="font-size:10px;font-weight:500;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${h}">${h}</div>
+      <select onchange="EXPL.colTypes['${h.replace(/'/g,"\\'")}']=(this.value);explBuildMappingGrid()"
+        style="width:100%;font-size:11px;background:var(--bg);border:1px solid var(--bd);border-radius:5px;padding:3px 5px;color:var(--tx)">
+        ${TYPE_OPTS.map(t2=>`<option value="${t2}" ${t===t2?'selected':''}>${TYPE_ICONS[t2]||''} ${t2}</option>`).join('')}
+      </select>
+    </div>`;
+  }).join('');
+}
+function explAplicarMapping(){
+  // Redetectar filtros e selects com tipos atualizados
+  explBuildFiltros();
+  explPopularSelects();
+  explRenderAtiva();
+  explToggleMapping();
+  log('Mapeamento aplicado','ok');
+}
+
+// ─── Filtros dinâmicos ───
+function explBuildFiltros(){ explBuildFiltrosUI(); }
+
+function explAplicarFiltros(){
+  const h=EXPL.headers;
+  const busca=(document.getElementById('explBusca')?.value||'').toLowerCase().trim();
+
+  // Collect quick-column filters
+  const colFilters=[];
+  h.slice(0,6).forEach(col=>{
+    const safe=col.replace(/\W/g,'_');
+    const sel=document.getElementById('exf_sel_'+safe);
+    const txt=document.getElementById('exf_txt_'+safe);
+    const mn =document.getElementById('exf_min_'+safe);
+    const mx =document.getElementById('exf_max_'+safe);
+    const ci=h.indexOf(col);
+    if(sel&&sel.value) colFilters.push({ci,op:'eq',val:sel.value,isNum:false});
+    if(txt&&txt.value) colFilters.push({ci,op:'contains',val:txt.value.toLowerCase(),isNum:false});
+    if(mn&&mn.value)   colFilters.push({ci,op:'gte',val:parseFloat(mn.value),isNum:true});
+    if(mx&&mx.value)   colFilters.push({ci,op:'lte',val:parseFloat(mx.value),isNum:true});
+  });
+
+  // Free filters
+  const freeFilters=_explFiltros.map(f=>{
+    const ci=h.indexOf(f.col);
+    const isNum=EXPL.colTypes[f.col]==='number';
+    const numVal=isNum?parseFloat(f.val):null;
+    return{ci,op:f.op,val:f.val,numVal,isNum};
+  }).filter(f=>f.ci>=0);
+
+  EXPL.filtered=EXPL.rows.filter(r=>{
+    // Global search
+    if(busca&&!r.some(c=>String(c||'').toLowerCase().includes(busca)))return false;
+    // Quick column filters
+    for(const f of colFilters){
+      const cell=r[f.ci];
+      if(f.isNum){
+        const n=parseFloat(String(cell||'').replace(',','.'));
+        if(f.op==='gte'&&(isNaN(n)||n<f.val))return false;
+        if(f.op==='lte'&&(isNaN(n)||n>f.val))return false;
+      }else{
+        const s=String(cell||'');
+        if(f.op==='eq'&&s!==f.val)return false;
+        if(f.op==='contains'&&!s.toLowerCase().includes(f.val))return false;
+      }
+    }
+    // Free filters
+    for(const f of freeFilters){
+      const cell=r[f.ci];
+      const s=String(cell||'');
+      const n=parseFloat(s.replace(',','.'));
+      if(f.op==='contains'&&!s.toLowerCase().includes(f.val.toLowerCase()))return false;
+      if(f.op==='eq'&&s!==f.val)return false;
+      if(f.op==='neq'&&s===f.val)return false;
+      if(f.op==='gt'&&(isNaN(n)||n<=f.numVal))return false;
+      if(f.op==='lt'&&(isNaN(n)||n>=f.numVal))return false;
+      if(f.op==='gte'&&(isNaN(n)||n<f.numVal))return false;
+      if(f.op==='lte'&&(isNaN(n)||n>f.numVal))return false;
+      if(f.op==='empty'&&s.trim()!=='')return false;
+      if(f.op==='notempty'&&s.trim()==='')return false;
+    }
+    return true;
+  });
+
+  const total=_explFiltros.length+colFilters.length;
+  const infoEl=document.getElementById('explFiltInfo');
+  if(infoEl) infoEl.textContent=EXPL.filtered.length+' de '+EXPL.rows.length+' registros'+(total?' · '+total+' filtro'+(total!==1?'s ativos':'ativo'):'');
+  explRenderAtiva();
+}
+
+function explLimparFiltros(){
+  // Clear busca
+  const b=document.getElementById('explBusca'); if(b)b.value='';
+  // Clear all quick col filters
+  document.querySelectorAll('#explFiltCols input,#explFiltCols select').forEach(el=>{el.value='';});
+  // Clear free filters
+  _explFiltros=[];
+  explRenderFiltrosAtivos();
+  EXPL.filtered=[...EXPL.rows];
+  const infoEl=document.getElementById('explFiltInfo');
+  if(infoEl) infoEl.textContent=EXPL.rows.length+' registros';
+  explRenderAtiva();
+}
+
+// ─── Popular selects ───
+function explPopularSelects(){
+  const h=EXPL.headers;
+  const numCols=h.filter(c=>EXPL.colTypes[c]==='number');
+  const catCols=h.filter(c=>EXPL.colTypes[c]!=='number');
+  const temporalCols=h.filter(c=>EXPL.colTypes[c]==='date'||c.toLowerCase().match(/ano|mes|year|month|data|periodo/));
+  const allCols=h;
+
+  // Métrica preferida
+  const prefNum=numCols.find(c=>c.toLowerCase().match(/total|receita|valor|icms/))||numCols[0]||'';
+  const prefCat=catCols.find(c=>c.toLowerCase().match(/uf|estado|municipio|nome/))||catCols[0]||'';
+  const prefTemp=temporalCols[0]||catCols.find(c=>c.toLowerCase().match(/ano|mes/))||'';
+
+  const fillSel=(id,opts,pref)=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    el.innerHTML=opts.map(o=>`<option value="${o}">${o}</option>`).join('');
+    if(pref&&opts.includes(pref))el.value=pref;
+  };
+
+  // Gráfico
+  fillSel('explGrX',catCols,prefCat);
+  fillSel('explGrY',['(contagem)',...numCols],'(contagem)');
+  if(prefNum){document.getElementById('explGrY').value=prefNum;}
+
+  // Ranking
+  fillSel('explRkGrupo',catCols,prefCat);
+  fillSel('explRkCol',numCols,prefNum);
+
+  // Evolução
+  fillSel('explEvX',prefTemp?[prefTemp,...allCols.filter(c=>c!==prefTemp)]:allCols,prefTemp);
+  fillSel('explEvY',numCols,prefNum);
+  const evSerie=document.getElementById('explEvSerie');
+  evSerie.innerHTML='<option value="">Total (sem série)</option>'+catCols.map(c=>`<option>${c}</option>`).join('');
+
+  // Mapa
+  const ufCols=h.filter(c=>c.toLowerCase().match(/^uf$|^estado$|^sg_uf$/i));
+  fillSel('explMapaColUF',ufCols.length?ufCols:catCols,ufCols[0]||prefCat);
+  fillSel('explMapaColVal',numCols,prefNum);
+
+  // Scatter
+  fillSel('explScX',numCols,numCols[0]||'');
+  fillSel('explScY',numCols,numCols[1]||numCols[0]||'');
+  fillSel('explScLabel',catCols,prefCat);
+  const scGrupo=document.getElementById('explScGrupo');
+  scGrupo.innerHTML='<option value="">Sem agrupamento</option>'+catCols.map(c=>`<option>${c}</option>`).join('');
+
+  // Resumo gráfico selects
+  explPopularResGrSelects();
+
+  // Frequência
+  const freqSel=document.getElementById('explFreqCol');
+  freqSel.innerHTML=h.map(c=>`<option>${c}</option>`).join('');
+  if(prefCat)freqSel.value=prefCat;
+}
+
+// ─── Helpers ───
+const _eN=(v)=>{
+  if(v===''||v===null||v===undefined)return NaN;
+  return parseFloat(String(v).replace(/\./g,'').replace(',','.'));
+};
+const _eFmt=(v)=>{
+  if(v===null||v===undefined||isNaN(v))return'—';
+  const n=Math.abs(v);
+  if(n>=1e9)return'R$ '+(v/1e9).toFixed(2)+'bi';
+  if(n>=1e6)return'R$ '+(v/1e6).toFixed(2)+'mi';
+  if(n>=1e3)return'R$ '+(v/1e3).toFixed(1)+'k';
+  if(v%1===0)return new Intl.NumberFormat('pt-BR').format(v);
+  return new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+};
+const _ePct=(v,tot)=>tot>0?((v/tot)*100).toFixed(1)+'%':'—';
+
+function _eGroupBy(rows,colIdx,valIdx,agg){
+  const groups={};
+  rows.forEach(r=>{
+    const k=String(r[colIdx]??'(vazio)');
+    if(!groups[k])groups[k]=[];
+    const n=_eN(r[valIdx]);
+    if(!isNaN(n))groups[k].push(n);
+    else if(agg==='count')groups[k].push(1);
+  });
+  return Object.entries(groups).map(([k,vals])=>{
+    let v;
+    if(agg==='sum')    v=vals.reduce((a,b)=>a+b,0);
+    else if(agg==='avg')    v=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
+    else if(agg==='count')  v=vals.length;
+    else if(agg==='max')    v=Math.max(...vals);
+    else if(agg==='min')    v=Math.min(...vals);
+    else v=vals.reduce((a,b)=>a+b,0);
+    return{k,v:isFinite(v)?v:0};
+  });
+}
+
+function _eCorr(rows,idxA,idxB){
+  const pairs=rows.map(r=>[_eN(r[idxA]),_eN(r[idxB])]).filter(p=>!isNaN(p[0])&&!isNaN(p[1]));
+  const n=pairs.length;
+  if(n<2)return 0;
+  const ma=pairs.reduce((s,p)=>s+p[0],0)/n, mb=pairs.reduce((s,p)=>s+p[1],0)/n;
+  let num=0,da=0,db=0;
+  pairs.forEach(p=>{num+=(p[0]-ma)*(p[1]-mb);da+=(p[0]-ma)**2;db+=(p[1]-mb)**2;});
+  return (da&&db)?num/Math.sqrt(da*db):0;
+}
+
+// ─── Trocar visão ───
+function explVer(v,btn){
+  EXPL.visao=v;
+  document.querySelectorAll('.expl-vbtn').forEach(b=>b.classList.remove('active'));
+  if(btn&&btn.classList)btn.classList.add('active');
+  ['resumo','grafico','ranking','evolucao','mapa','correlacao','tabela'].forEach(name=>{
+    const el=document.getElementById('ep-'+name);
+    if(el)el.style.display=name===v?'block':'none';
+  });
+  if(EXPL.rows.length)explRenderAtiva();
+}
+
+function explRenderAtiva(){
+  const v=EXPL.visao;
+  if(v==='resumo')    explBuildResumo();
+  if(v==='grafico')   explBuildGrafico();
+  if(v==='ranking')   explBuildRanking();
+  if(v==='evolucao')  explBuildEvolucao();
+  if(v==='mapa')      explBuildMapa();
+  if(v==='correlacao')explBuildScatter();
+  if(v==='tabela')    explRenderTabela();
+}
+
+
+// ─── Resumo: configurar gráfico colapsável ───
+function explToggleResGrafico(hdr){
+  const p  = document.getElementById('explResGrPainel');
+  const ch = document.getElementById('explResGrChevron');
+  const open = p.style.display === 'none';
+  p.style.display = open ? 'block' : 'none';
+  if(ch) ch.style.transform = open ? 'rotate(90deg)' : 'rotate(0deg)';
+  if(open) explBuildResGrafico();
+}
+
+function explPopularResGrSelects(){
+  const h = EXPL.headers;
+  const numCols = h.filter(c => EXPL.colTypes[c] === 'number');
+  const catCols = h.filter(c => EXPL.colTypes[c] !== 'number');
+  const prefNum = numCols.find(c=>c.toLowerCase().match(/total|receita|valor|icms/)) || numCols[0] || '';
+  const prefCat = catCols.find(c=>c.toLowerCase().match(/uf|estado|municipio|nome/))  || catCols[0] || '';
+
+  const fillSel = (id, opts, pref) => {
+    const el = document.getElementById(id);
+    if(!el) return;
+    el.innerHTML = opts.map(o=>`<option value="${o}">${o}</option>`).join('');
+    if(pref && opts.includes(pref)) el.value = pref;
+  };
+  fillSel('explResGrX', catCols,              prefCat);
+  fillSel('explResGrY', ['(contagem)',...numCols], prefNum||'(contagem)');
+}
+
+function explBuildResGrafico(){
+  const h = EXPL.headers, d = EXPL.filtered;
+  const xCol  = document.getElementById('explResGrX')?.value;
+  const yCol  = document.getElementById('explResGrY')?.value;
+  const agg   = document.getElementById('explResGrAgg')?.value || 'sum';
+  const tipo  = document.getElementById('explResGrTipo')?.value || 'bar';
+  const topN  = parseInt(document.getElementById('explResGrN')?.value || '10') || 0;
+  const sort  = document.getElementById('explResGrSort')?.value || 'desc';
+  const showL = document.getElementById('explResGrLbls')?.checked || false;
+  const showP = document.getElementById('explResGrPct')?.checked  || false;
+  if(!xCol || !d.length) return;
+
+  const xi = h.indexOf(xCol);
+  const yi = yCol && yCol !== '(contagem)' ? h.indexOf(yCol) : -1;
+  let entries = _eGroupBy(d, xi, yi, yi >= 0 ? agg : 'count');
+
+  if(sort === 'desc')  entries.sort((a,b) => b.v - a.v);
+  else if(sort === 'asc') entries.sort((a,b) => a.v - b.v);
+  else entries.sort((a,b) => String(a.k).localeCompare(String(b.k), 'pt-BR'));
+  if(topN) entries = entries.slice(0, topN);
+
+  const tot     = entries.reduce((s,e) => s + e.v, 0);
+  const isCirc  = ['doughnut','pie'].includes(tipo);
+  const isHBar  = tipo === 'horizontalBar';
+  const aggLbl  = {sum:'Soma',avg:'Média',count:'Contagem',max:'Máximo',min:'Mínimo'}[agg];
+  const yLabel  = yCol && yCol !== '(contagem)' ? aggLbl+' de '+yCol : 'Contagem';
+  const titleEl = document.getElementById('explResGrTitle');
+  if(titleEl) titleEl.textContent = `${yLabel} por ${xCol}`;
+
+  const badge = document.getElementById('explResGrBadge');
+  if(badge) badge.textContent = `· ${xCol} × ${yLabel}`;
+
+  dc('cExplResGr');
+  charts.cExplResGr = new Chart(document.getElementById('cExplResGr'), {
+    type: isHBar ? 'bar' : tipo,
+    data:{
+      labels: entries.map(e => String(e.k).slice(0,16)),
+      datasets:[{
+        label: yLabel, data: entries.map(e => Math.round(e.v*100)/100),
+        backgroundColor: isCirc ? EC2.map(c=>c+'bb') : EC2[0]+'cc',
+        borderColor:     isCirc ? EC2 : EC2[0],
+        borderWidth:1.5, borderRadius: isCirc ? 0 : 4
+      }]
+    },
+    options:{
+      indexAxis: isHBar ? 'y' : 'x',
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ display:isCirc, position:'bottom', labels:{color:C.tick,font:{size:10},boxWidth:10} },
+        tooltip:{callbacks:{label:ctx=>{
+          const v = ctx.parsed?.y ?? ctx.parsed?.r ?? ctx.raw;
+          const pct = tot>0 ? ` (${(v/tot*100).toFixed(1)}%)` : '';
+          return ` ${_eFmt(v)}${showP ? pct : ''}`;
+        }}}
+      },
+      scales: isCirc ? {} : {
+        x:{grid:{color:C.grid}, ticks:{color:C.tick, font:{size:10}}},
+        y:{grid:{color:C.grid}, ticks:{color:C.tick, beginAtZero:true, callback:v=>_eFmt(v)}}
+      }
+    }
+  });
+
+  // Tabela
+  const tableCard = document.getElementById('explResGrTableCard');
+  if(tableCard) tableCard.style.display = 'block';
+  const tbody = document.getElementById('tbExplResGr');
+  if(tbody) tbody.innerHTML = entries.map(e=>
+    `<tr>
+      <td>${e.k}</td>
+      <td class="right mono" style="color:var(--ac)">${_eFmt(e.v)}</td>
+      <td class="right mono" style="color:var(--mt)">${tot>0?((e.v/tot)*100).toFixed(1)+'%':'—'}</td>
+    </tr>`).join('');
+  const tfoot = document.getElementById('tfExplResGr');
+  if(tfoot) tfoot.innerHTML =
+    `<tr><td><strong>TOTAL</strong></td>
+      <td class="right mono" style="color:var(--ac)"><strong>${_eFmt(tot)}</strong></td>
+      <td class="right mono">100%</td>
+    </tr>`;
+}
+
+// ════ RESUMO ════
+function explBuildResumo(){
+  const d=EXPL.filtered,h=EXPL.headers;
+  if(!d.length)return;
+  const numCols=h.filter(c=>EXPL.colTypes[c]==='number');
+  const catCols=h.filter(c=>EXPL.colTypes[c]!=='number');
+  const prefNum=numCols.find(c=>c.toLowerCase().match(/total|receita|valor|icms/))||numCols[0]||'';
+  const prefCat=catCols[0]||'';
+
+  // KPIs
+  const totVal=prefNum?d.reduce((s,r)=>s+(_eN(r[h.indexOf(prefNum)])||0),0):d.length;
+  const avgVal=prefNum&&d.length?totVal/d.length:0;
+  const maxR=prefNum?[...d].sort((a,b)=>(_eN(b[h.indexOf(prefNum)])||0)-(_eN(a[h.indexOf(prefNum)])||0))[0]:null;
+
+  document.getElementById('explKpis').style.gridTemplateColumns='repeat(4,minmax(0,1fr))';
+  document.getElementById('explKpis').innerHTML=[
+    {l:prefNum?'Total ('+prefNum+')':'Registros',v:prefNum?_eFmt(totVal):d.length,s:d.length+' registros',c:'up'},
+    {l:'Média',v:prefNum?_eFmt(avgVal):'—',s:'por registro',c:'neu'},
+    {l:'Máximo',v:prefNum&&maxR?_eFmt(_eN(maxR[h.indexOf(prefNum)])):d.length,s:prefNum&&maxR&&prefCat?String(maxR[h.indexOf(prefCat)]||''):'—',c:'up'},
+    {l:'Colunas',v:h.length,s:numCols.length+' num · '+catCols.length+' texto',c:'neu'},
+  ].map(k=>`<div class="kcard"><div class="kl">${k.l}</div><div class="kv">${k.v}</div><div class="ks ${k.c}">${k.s}</div></div>`).join('');
+
+  // Distribuição doughnut
+  const distColIdx=prefCat?h.indexOf(prefCat):-1;
+  document.getElementById('explDistSub').textContent=prefNum?' '+prefNum+' por '+prefCat:'';
+  dc('cExplDist');
+  if(distColIdx>=0&&prefNum){
+    const grp=_eGroupBy(d,distColIdx,h.indexOf(prefNum),'sum').sort((a,b)=>b.v-a.v).slice(0,8);
+    const leg=document.getElementById('explDistLeg');
+    leg.innerHTML=grp.map((g,i)=>`<span style="display:flex;align-items:center;gap:3px"><span style="width:8px;height:8px;border-radius:50%;background:${EC2[i]};flex-shrink:0"></span><span style="font-size:10px">${String(g.k).slice(0,16)}</span></span>`).join('');
+    charts.cExplDist=new Chart(document.getElementById('cExplDist'),{
+      type:'doughnut',
+      data:{labels:grp.map(g=>g.k),datasets:[{data:grp.map(g=>g.v),backgroundColor:EC2.slice(0,grp.length),borderWidth:0}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${_eFmt(ctx.raw)}`}}}}
+    });
+  }
+
+  // Top 10 barras horizontais
+  document.getElementById('explTopSub').textContent=prefNum?' '+prefNum:'';
+  dc('cExplTop');
+  if(prefNum&&distColIdx>=0){
+    const top=_eGroupBy(d,distColIdx,h.indexOf(prefNum),'sum').sort((a,b)=>b.v-a.v).slice(0,10);
+    charts.cExplTop=new Chart(document.getElementById('cExplTop'),{
+      type:'bar',
+      data:{labels:top.map(g=>String(g.k).slice(0,14)),datasets:[{label:prefNum,data:top.map(g=>g.v),backgroundColor:EC2[0],borderRadius:3}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v)}},y:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}}}}
+    });
+  }
+
+  // Estatísticas por campo (pills)
+  const pills=document.getElementById('explSumPills');
+  pills.innerHTML=h.slice(0,8).map(col=>{
+    const t=EXPL.colTypes[col]||'text';
+    const isNum=t==='number';
+    const bg=isNum?'rgba(45,212,191,.15)':'var(--s2)';
+    const color=isNum?'var(--ac)':'var(--m2)';
+    return`<span style="font-size:10px;padding:2px 7px;border-radius:5px;background:${bg};color:${color};border:1px solid var(--bd);cursor:default">${col}</span>`;
+  }).join('');
+
+  const sumCards=document.getElementById('explSumCards');
+  const TYPE_LABEL={number:'NUM',date:'DATA',cpf:'CPF',cnpj:'CNPJ',email:'EMAIL',boolean:'BOOL',text:'TEXTO'};
+  const TYPE_BG={number:'rgba(59,130,246,.15)',date:'rgba(167,139,250,.15)',text:'var(--s2)',cpf:'rgba(52,211,153,.15)',cnpj:'rgba(52,211,153,.15)',email:'rgba(245,158,11,.15)',boolean:'rgba(45,212,191,.15)'};
+  const TYPE_COLOR={number:'var(--a2)',date:'var(--a4)',text:'var(--m2)',cpf:'var(--a5)',cnpj:'var(--a5)',email:'var(--a3)',boolean:'var(--ac)'};
+
+  sumCards.innerHTML=h.map((col,ci)=>{
+    const t=EXPL.colTypes[col]||'text';
+    const vals=d.map(r=>r[ci]);
+    const nonEmpty=vals.filter(v=>v!==''&&v!==null&&v!==undefined);
+    const pctFill=d.length>0?((nonEmpty.length/d.length)*100).toFixed(0):0;
+
+    if(t==='number'){
+      const nums=nonEmpty.map(v=>_eN(v)).filter(v=>!isNaN(v));
+      if(!nums.length)return`<div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:10px"><div style="font-size:10px;font-weight:500">${col}</div><div style="font-size:11px;color:var(--mt)">Sem valores</div></div>`;
+      const sum=nums.reduce((a,b)=>a+b,0),avg=sum/nums.length;
+      const sorted=[...nums].sort((a,b)=>a-b);
+      const med=sorted.length%2===0?(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2:sorted[Math.floor(sorted.length/2)];
+      return`<div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:10px">
+        <div style="display:flex;align-items:center;gap:4px;margin-bottom:6px">
+          <span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;background:${TYPE_BG[t]};color:${TYPE_COLOR[t]}">${TYPE_LABEL[t]}</span>
+          <span style="font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${col}">${col}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px">
+          <div><span style="font-size:9px;color:var(--mt)">SOMA</span><br><strong style="font-family:var(--fm);color:var(--ac)">${_eFmt(sum)}</strong></div>
+          <div><span style="font-size:9px;color:var(--mt)">MÉDIA</span><br><strong style="font-family:var(--fm);color:var(--a2)">${_eFmt(avg)}</strong></div>
+          <div><span style="font-size:9px;color:var(--mt)">MÍN</span><br><span style="font-family:var(--fm);color:var(--ok)">${_eFmt(Math.min(...nums))}</span></div>
+          <div><span style="font-size:9px;color:var(--mt)">MÁX</span><br><span style="font-family:var(--fm);color:var(--dn)">${_eFmt(Math.max(...nums))}</span></div>
+          <div><span style="font-size:9px;color:var(--mt)">MEDIANA</span><br><span style="font-family:var(--fm);color:var(--a4)">${_eFmt(med)}</span></div>
+          <div><span style="font-size:9px;color:var(--mt)">PREENCH.</span><br><span style="font-family:var(--fm);color:${pctFill>=90?'var(--ok)':pctFill>=70?'var(--wn)':'var(--dn)'}">${pctFill}%</span></div>
+        </div>
+      </div>`;
+    } else {
+      const freq={};
+      nonEmpty.forEach(v=>{const s=String(v).trim();freq[s]=(freq[s]||0)+1;});
+      const top=Object.entries(freq).sort((a,b)=>b[1]-a[1])[0];
+      const unique=Object.keys(freq).length;
+      return`<div style="background:var(--s2);border:1px solid var(--bd);border-radius:8px;padding:10px">
+        <div style="display:flex;align-items:center;gap:4px;margin-bottom:6px">
+          <span style="font-size:9px;font-weight:600;padding:1px 5px;border-radius:3px;background:${TYPE_BG[t]||'var(--s2)'};color:${TYPE_COLOR[t]||'var(--m2)'}">${TYPE_LABEL[t]||'TEXTO'}</span>
+          <span style="font-size:11px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${col}">${col}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px">
+          <div><span style="font-size:9px;color:var(--mt)">REGISTROS</span><br><strong style="font-family:var(--fm)">${_eFmt(nonEmpty.length)}</strong></div>
+          <div><span style="font-size:9px;color:var(--mt)">ÚNICOS</span><br><strong style="font-family:var(--fm);color:var(--a2)">${_eFmt(unique)}</strong></div>
+          <div><span style="font-size:9px;color:var(--mt)">PREENCH.</span><br><span style="font-family:var(--fm);color:${pctFill>=90?'var(--ok)':pctFill>=70?'var(--wn)':'var(--dn)'}">${pctFill}%</span></div>
+          <div><span style="font-size:9px;color:var(--mt)">EM BRANCO</span><br><span style="font-family:var(--fm);color:${vals.length-nonEmpty.length>0?'var(--wn)':'var(--mt)'}">${vals.length-nonEmpty.length}</span></div>
+        </div>
+        ${top?`<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--bd)"><div style="font-size:9px;color:var(--mt)">MAIS FREQUENTE</div><div style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${top[0]}">${top[0]} <span style="color:var(--mt)">(${top[1]} · ${_ePct(top[1],nonEmpty.length)})</span></div></div>`:''}
+      </div>`;
+    }
+  }).join('');
+
+  // Frequência
+  explBuildFreq();
+
+  // Insights
+  explBuildInsights(d,prefNum,prefCat);
+}
+
+function explBuildFreq(){
+  const sel=document.getElementById('explFreqCol');
+  const showPct=document.getElementById('explFreqPct').checked;
+  if(!sel.value||!EXPL.filtered.length)return;
+  const ci=EXPL.headers.indexOf(sel.value);
+  if(ci<0)return;
+  const freq={};
+  EXPL.filtered.forEach(r=>{const v=String(r[ci]??'(vazio)');freq[v]=(freq[v]||0)+1;});
+  const entries=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const maxV=entries[0]?.[1]||1, tot=EXPL.filtered.length;
+  document.getElementById('explFreqBars').innerHTML=entries.map(([k,v])=>`
+    <div class="expl-freq-row">
+      <div class="expl-freq-lbl" title="${k}">${k}</div>
+      <div class="expl-freq-track"><div class="expl-freq-fill" style="width:${Math.round(v/maxV*100)}%"></div></div>
+      <div class="expl-freq-val">${showPct?((v/tot)*100).toFixed(1)+'%':_eFmt(v)}</div>
+    </div>`).join('');
+}
+
+function explBuildInsights(d,prefNum,prefCat){
+  const h=EXPL.headers;
+  const numCols=h.filter(c=>EXPL.colTypes[c]==='number');
+  const insights=[];
+
+  if(prefNum&&prefCat){
+    const ci=h.indexOf(prefCat),ni=h.indexOf(prefNum);
+    const grp=_eGroupBy(d,ci,ni,'sum').sort((a,b)=>b.v-a.v);
+    const tot=grp.reduce((s,g)=>s+g.v,0);
+    if(grp.length>0){
+      insights.push({ico:'🏆',t:'Maior: '+grp[0].k,s:_eFmt(grp[0].v)+' · '+_ePct(grp[0].v,tot)});
+      const top3=grp.slice(0,3).reduce((s,g)=>s+g.v,0);
+      insights.push({ico:'📊',t:'Concentração top 3',s:_ePct(top3,tot)+' do total'});
+      const under1=grp.filter(g=>g.v/tot<0.01).length;
+      if(under1>0)insights.push({ico:'🔎',t:'Baixa representatividade',s:under1+' itens com <1% do total'});
+    }
+  }
+
+  // Correlações fortes
+  numCols.slice(0,4).forEach((a,ai)=>{
+    numCols.slice(ai+1).forEach(b=>{
+      const r=_eCorr(d,h.indexOf(a),h.indexOf(b));
+      if(Math.abs(r)>0.75)insights.push({ico:'🔗',t:'Correlação forte',s:`${a} × ${b}: r=${r.toFixed(2)}`});
+    });
+  });
+
+  // Campos com muitos nulos
+  h.forEach((col,ci)=>{
+    const empty=d.filter(r=>r[ci]===''||r[ci]===null||r[ci]===undefined).length;
+    if(empty>d.length*0.1)insights.push({ico:'⚠️',t:'Dados faltantes',s:`${col}: ${((empty/d.length)*100).toFixed(0)}% em branco`});
+  });
+
+  document.getElementById('explInsights').innerHTML=insights.slice(0,6).map(ins=>
+    `<div style="padding:10px 12px;background:var(--s2);border-radius:8px;border:1px solid var(--bd)">
+      <div style="font-size:11px;font-weight:500;margin-bottom:3px">${ins.ico} ${ins.t}</div>
+      <div style="font-size:10px;color:var(--mt)">${ins.s}</div>
+    </div>`).join('');
+}
+
+// ════ GRÁFICOS ════
+function explBuildGrafico(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const xCol=document.getElementById('explGrX').value;
+  const yCol=document.getElementById('explGrY').value;
+  const agg=document.getElementById('explGrAgg').value;
+  const tipo=document.getElementById('explGrTipo').value;
+  const topN=parseInt(document.getElementById('explGrN').value)||0;
+  const sort=document.getElementById('explGrSort').value;
+  const showLbls=document.getElementById('explGrLbls').checked;
+  const showPct=document.getElementById('explGrPct').checked;
+  if(!xCol||!d.length)return;
+
+  const xi=h.indexOf(xCol), yi=yCol&&yCol!=='(contagem)'?h.indexOf(yCol):-1;
+  let entries=_eGroupBy(d,xi,yi,yi>=0?agg:'count');
+
+  if(sort==='desc')entries.sort((a,b)=>b.v-a.v);
+  else if(sort==='asc')entries.sort((a,b)=>a.v-b.v);
+  else entries.sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR'));
+  if(topN)entries=entries.slice(0,topN);
+
+  const tot=entries.reduce((s,e)=>s+e.v,0);
+  const isCircular=['doughnut','pie'].includes(tipo);
+  const isHBar=tipo==='horizontalBar';
+  const chartType=isHBar?'bar':tipo;
+  const yLabel=yCol&&yCol!=='(contagem)'?({sum:'Soma',avg:'Média',count:'Contagem',max:'Máximo',min:'Mínimo'}[agg]+' de '+yCol):'Contagem';
+
+  document.getElementById('explGrTitle').textContent=`${yLabel} por ${xCol}`;
+  document.getElementById('explGrTableCard').style.display='block';
+
+  dc('cExplGr');
+  charts.cExplGr=new Chart(document.getElementById('cExplGr'),{
+    type:chartType,
+    data:{
+      labels:entries.map(e=>String(e.k).slice(0,16)),
+      datasets:[{
+        label:yLabel,
+        data:entries.map(e=>Math.round(e.v*100)/100),
+        backgroundColor:isCircular?EC2.map(c=>c+'bb'):EC2[0]+'cc',
+        borderColor:isCircular?EC2:EC2[0],
+        borderWidth:1.5, borderRadius:isCircular?0:4
+      }]
+    },
+    options:{
+      indexAxis:isHBar?'y':'x',
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:isCircular,position:'bottom',labels:{color:C.tick,font:{size:10},boxWidth:10}},
+        tooltip:{callbacks:{label:ctx=>{
+          const v=ctx.parsed?.y??ctx.parsed?.r??ctx.raw;
+          const pct=tot>0?` (${(v/tot*100).toFixed(1)+'%'}`:'';
+          return` ${_eFmt(v)}${showPct?' ('+((v/tot)*100).toFixed(1)+'%)':''}`;
+        }}}
+      },
+      scales:isCircular?{}:{
+        x:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}},
+        y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v),beginAtZero:true}}
+      }
+    }
+  });
+
+  // Tabela com soma e %
+  document.getElementById('tbExplGr').innerHTML=entries.map(e=>`<tr>
+    <td>${e.k}</td>
+    <td class="right mono" style="color:var(--ac)">${_eFmt(e.v)}</td>
+    <td class="right mono" style="color:var(--mt)">${_ePct(e.v,tot)}</td>
+  </tr>`).join('');
+  document.getElementById('tfExplGr').innerHTML=`<tr>
+    <td><strong>TOTAL</strong></td>
+    <td class="right mono" style="color:var(--ac)"><strong>${_eFmt(tot)}</strong></td>
+    <td class="right mono">100%</td>
+  </tr>`;
+}
+
+// ════ RANKING ════
+function explRkColChange(){
+  const col=document.getElementById('explRkCol').value;
+  if(!col||!EXPL.colTypes[col])return;
+  const isNum=EXPL.colTypes[col]==='number';
+  const agg=document.getElementById('explRkAgg');
+  if(!isNum)agg.value='count';
+  else if(agg.value==='count')agg.value='sum';
+  explBuildRanking();
+}
+
+function explBuildRanking(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const grpCol=document.getElementById('explRkGrupo').value;
+  const valCol=document.getElementById('explRkCol').value;
+  const agg=document.getElementById('explRkAgg').value;
+  const dir=document.getElementById('explRkDir').value;
+  const topN=parseInt(document.getElementById('explRkN').value)||0;
+  if(!grpCol||!d.length)return;
+
+  const gi=h.indexOf(grpCol), vi=valCol?h.indexOf(valCol):-1;
+  const useCount=agg==='count'||vi<0;
+  let entries=_eGroupBy(d,gi,vi,useCount?'count':agg);
+  const aggLabel={sum:'Soma',avg:'Média',count:'Contagem',max:'Máximo',min:'Mínimo'}[agg];
+  document.getElementById('explRkHint').textContent=`Métrica: ${aggLabel}${valCol&&!useCount?' de '+valCol:''}`;
+  document.getElementById('explRkSub').textContent=' '+grpCol;
+
+  entries=dir==='desc'?entries.sort((a,b)=>b.v-a.v):entries.sort((a,b)=>a.v-b.v);
+  if(topN)entries=entries.slice(0,topN);
+
+  const tot=entries.reduce((s,e)=>s+e.v,0);
+  const maxV=entries.length?Math.abs(entries[0].v||entries[entries.length-1].v):1;
+
+  dc('cExplRk');
+  charts.cExplRk=new Chart(document.getElementById('cExplRk'),{
+    type:'bar',
+    data:{labels:entries.map(e=>String(e.k).slice(0,14)),datasets:[{label:aggLabel,data:entries.map(e=>e.v),backgroundColor:entries.map((_,i)=>EC2[i%EC2.length]),borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v)}},y:{grid:{color:C.grid},ticks:{color:C.tick,font:{size:10}}}}}
+  });
+
+  document.getElementById('tbExplRk').innerHTML=entries.map((e,i)=>{
+    const barPct=maxV>0?(Math.abs(e.v)/Math.abs(maxV)*100).toFixed(0):0;
+    return`<tr>
+      <td class="mono" style="color:var(--mt);font-weight:600">${i+1}</td>
+      <td style="font-weight:500">${e.k}</td>
+      <td class="right mono" style="color:var(--ac)">${_eFmt(e.v)}</td>
+      <td class="right mono" style="color:var(--mt)">${_ePct(e.v,tot)}</td>
+      <td class="center" style="min-width:80px"><div style="background:var(--s2);border-radius:4px;height:6px"><div style="width:${barPct}%;height:100%;background:var(--ac);border-radius:4px"></div></div></td>
+    </tr>`;
+  }).join('');
+
+  // Rodapé soma
+  document.getElementById('tfExplRk').innerHTML=`<tr>
+    <td colspan="2"><strong>TOTAL</strong></td>
+    <td class="right mono" style="color:var(--ac)"><strong>${_eFmt(tot)}</strong></td>
+    <td class="right mono">100%</td><td></td>
+  </tr>`;
+}
+
+// ════ EVOLUÇÃO ════
+function explBuildEvolucao(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const xCol=document.getElementById('explEvX').value;
+  const yCol=document.getElementById('explEvY').value;
+  const agg=document.getElementById('explEvAgg').value;
+  const serie=document.getElementById('explEvSerie').value;
+  const tipo=document.getElementById('explEvTipo').value;
+  if(!xCol||!yCol||!d.length)return;
+
+  const xi=h.indexOf(xCol), yi=h.indexOf(yCol);
+  const xVals=[...new Set(d.map(r=>r[xi]))].sort();
+
+  let datasets=[];
+  if(serie){
+    const si=h.indexOf(serie);
+    const series=[...new Set(d.map(r=>r[si]))].slice(0,8);
+    datasets=series.map((s,i)=>({
+      label:String(s),
+      data:xVals.map(x=>d.filter(r=>r[xi]===x&&r[si]===s).reduce((sum,r)=>sum+(_eN(r[yi])||0),0)),
+      borderColor:EC2[i],backgroundColor:EC2[i]+'44',tension:.3,pointRadius:3,borderWidth:2
+    }));
+  } else {
+    const data=xVals.map(x=>{
+      const vals=d.filter(r=>r[xi]===x).map(r=>_eN(r[yi])||0);
+      if(agg==='avg')return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:0;
+      if(agg==='max')return vals.length?Math.max(...vals):0;
+      return vals.reduce((a,b)=>a+b,0);
+    });
+    datasets=[{label:yCol,data,borderColor:EC2[0],backgroundColor:EC2[0]+'33',tension:.3,pointRadius:4,borderWidth:2,fill:tipo==='line'}];
+  }
+
+  document.getElementById('explEvSub').textContent=` ${yCol} por ${xCol}`;
+  dc('cExplEv');
+  charts.cExplEv=new Chart(document.getElementById('cExplEv'),{
+    type:tipo==='horizontalBar'?'bar':tipo,
+    data:{labels:xVals.map(String),datasets},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index'},
+      plugins:{legend:{labels:{color:C.tick,font:{size:10}}}},
+      scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v)}}}}
+  });
+
+  // Variação período a período
+  if(!serie){
+    const tots=datasets[0].data;
+    const vars=tots.map((v,i)=>i===0?null:tots[i-1]?((v-tots[i-1])/Math.abs(tots[i-1])*100):null);
+    dc('cExplEvVar');
+    charts.cExplEvVar=new Chart(document.getElementById('cExplEvVar'),{
+      type:'bar',
+      data:{labels:xVals.slice(1).map(String),datasets:[{label:'Variação %',
+        data:vars.slice(1),backgroundColor:vars.slice(1).map(v=>v>=0?'rgba(74,222,128,.7)':'rgba(248,113,113,.7)'),borderRadius:3}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{grid:{color:C.grid},ticks:{color:C.tick}},y:{grid:{color:C.grid},ticks:{color:C.tick,callback:v=>v!=null?v.toFixed(1)+'%':'—'}}}}
+    });
+
+    // Estatísticas
+    const validVars=vars.filter(v=>v!==null);
+    document.getElementById('explEvStats').innerHTML=[
+      {l:'Total somado',v:_eFmt(tots.reduce((a,b)=>a+b,0))},
+      {l:'Melhor período',v:String(xVals[tots.indexOf(Math.max(...tots))])},
+      {l:'Pior período',v:String(xVals[tots.indexOf(Math.min(...tots))])},
+      {l:'Var. acumulada',v:tots.length>1&&tots[0]?((tots[tots.length-1]/tots[0]-1)*100).toFixed(1)+'%':'—'},
+      {l:'Var. média/período',v:validVars.length?(validVars.reduce((a,b)=>a+b,0)/validVars.length).toFixed(1)+'%':'—'},
+    ].map(s=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:var(--s2);border-radius:6px;border:1px solid var(--bd)"><span style="font-size:11px;color:var(--mt)">${s.l}</span><span style="font-family:var(--fm);font-size:12px;font-weight:500;color:var(--ac)">${s.v}</span></div>`).join('');
+  }
+}
+
+// ════ MAPA ════
+function explBuildMapa(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const ufCol=document.getElementById('explMapaColUF').value;
+  const valCol=document.getElementById('explMapaColVal').value;
+  const agg=document.getElementById('explMapaAgg').value;
+  if(!ufCol||!valCol||!d.length)return;
+
+  const ui=h.indexOf(ufCol), vi=h.indexOf(valCol);
+  const byUF={};
+  _eGroupBy(d,ui,vi,agg).forEach(g=>{byUF[String(g.k).trim().toUpperCase().slice(0,2)]=g.v;});
+
+  const vals=Object.values(byUF).filter(v=>v>0);
+  const maxV=vals.length?Math.max(...vals):1, minV=vals.length?Math.min(...vals):0;
+  document.getElementById('explMapaSub').textContent=' '+valCol+' por '+ufCol;
+
+  const UF_ROWS=[
+    ['RR','AP','AM','PA','MA','PI','CE','RN','PB'],
+    ['AC','RO','MT','TO','BA','PE','AL','SE',''],
+    ['','MS','GO','DF','MG','ES','RJ','SP',''],
+    ['','','','','PR','SC','RS','',''],
+  ];
+  const UF_REG={AC:'Norte',AL:'Nordeste',AM:'Norte',AP:'Norte',BA:'Nordeste',CE:'Nordeste',DF:'C.-Oeste',ES:'Sudeste',GO:'C.-Oeste',MA:'Nordeste',MG:'Sudeste',MS:'C.-Oeste',MT:'C.-Oeste',PA:'Norte',PB:'Nordeste',PE:'Nordeste',PI:'Nordeste',PR:'Sul',RJ:'Sudeste',RN:'Nordeste',RO:'Norte',RR:'Norte',RS:'Sul',SC:'Sul',SE:'Nordeste',SP:'Sudeste',TO:'Norte'};
+
+  const grid=document.getElementById('explMapaGrid');
+  grid.style.gridTemplateColumns='repeat(9,minmax(0,1fr))';
+  grid.innerHTML=UF_ROWS.flat().map(uf=>{
+    if(!uf)return'<div></div>';
+    const v=byUF[uf]||0;
+    const pct=maxV>minV?(v-minV)/(maxV-minV):0;
+    const alpha=(0.12+pct*0.82).toFixed(2);
+    const bg=v>0?`rgba(45,212,191,${alpha})`:'var(--s2)';
+    const tc=pct>0.55?'#0b0f1a':'var(--ac)';
+    return`<div class="expl-heat" style="background:${bg};color:${tc}" title="${uf}: ${_eFmt(v)}">
+      <span style="font-size:8px;font-weight:700">${uf}</span>
+      <span style="font-size:7px">${_eFmt(v)}</span>
+    </div>`;
+  }).join('');
+
+  // Legenda gradiente
+  document.getElementById('explMapaLeg').innerHTML='<span style="color:var(--mt)">Menor</span>'+
+    ['0.12','0.33','0.54','0.75','0.94'].map(a=>`<div style="width:18px;height:10px;background:rgba(45,212,191,${a});border-radius:3px"></div>`).join('')+
+    '<span style="color:var(--mt)">Maior</span>';
+
+  // Por região
+  const regs=['Norte','Nordeste','Sudeste','Sul','C.-Oeste'];
+  const regCors=['#a78bfa','#f59e0b','#2dd4bf','#3b82f6','#34d399'];
+  const regVals=regs.map(reg=>({reg,val:Object.entries(byUF).filter(([uf])=>UF_REG[uf]===reg).reduce((s,[,v])=>s+v,0)}));
+  const totReg=regVals.reduce((s,r)=>s+r.val,0);
+
+  dc('cExplMapaReg');
+  charts.cExplMapaReg=new Chart(document.getElementById('cExplMapaReg'),{
+    type:'doughnut',
+    data:{labels:regVals.map(r=>r.reg),datasets:[{data:regVals.map(r=>r.val),backgroundColor:regCors,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:C.tick,font:{size:10}},position:'bottom'},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${_eFmt(ctx.raw)}`}}}}
+  });
+
+  document.getElementById('explMapaRegTb').innerHTML=regVals.map((r,i)=>
+    `<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 8px;background:var(--s2);border-radius:6px;border:1px solid var(--bd);font-size:11px">
+      <div style="display:flex;align-items:center;gap:6px"><div style="width:8px;height:8px;border-radius:50%;background:${regCors[i]}"></div>${r.reg}</div>
+      <strong style="font-family:var(--fm);color:var(--ac)">${_eFmt(r.val)}</strong>
+      <span style="color:var(--mt)">${_ePct(r.val,totReg)}</span>
+    </div>`).join('');
+}
+
+// ════ SCATTER / CORRELAÇÃO ════
+function explBuildScatter(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const xCol=document.getElementById('explScX').value;
+  const yCol=document.getElementById('explScY').value;
+  const lblCol=document.getElementById('explScLabel').value;
+  const grpCol=document.getElementById('explScGrupo').value;
+  if(!xCol||!yCol||!d.length)return;
+
+  const xi=h.indexOf(xCol), yi=h.indexOf(yCol), li=lblCol?h.indexOf(lblCol):-1, gi=grpCol?h.indexOf(grpCol):-1;
+  const pts=d.map(r=>({x:_eN(r[xi])||0,y:_eN(r[yi])||0,lbl:li>=0?String(r[li]||''):'',grp:gi>=0?String(r[gi]||''):''})).filter(p=>!isNaN(p.x)&&!isNaN(p.y));
+
+  const r=_eCorr(d,xi,yi);
+  const rStr=Math.abs(r)>=0.7?'forte':Math.abs(r)>=0.4?'moderada':'fraca';
+  document.getElementById('explScSub').textContent=` ${xCol} × ${yCol} · r=${r.toFixed(3)} (${rStr})`;
+
+  let datasets=[];
+  if(grpCol&&gi>=0){
+    const groups={};
+    pts.forEach(p=>{if(!groups[p.grp])groups[p.grp]=[];groups[p.grp].push(p);});
+    datasets=Object.entries(groups).slice(0,8).map(([k,pts],i)=>({
+      label:k,data:pts,backgroundColor:EC2[i]+'88',borderColor:EC2[i],borderWidth:1,pointRadius:4,pointHoverRadius:7
+    }));
+  } else {
+    datasets=[{label:pts.length+' pontos',data:pts,backgroundColor:'rgba(45,212,191,.5)',borderColor:'var(--ac)',borderWidth:1,pointRadius:4,pointHoverRadius:7}];
+  }
+
+  dc('cExplSc');
+  charts.cExplSc=new Chart(document.getElementById('cExplSc'),{
+    type:'scatter',
+    data:{datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:grpCol&&datasets.length<=8,position:'bottom',labels:{color:C.tick,font:{size:10}}},
+        tooltip:{callbacks:{label:ctx=>{const p=ctx.raw;return[`${xCol}: ${_eFmt(p.x)}`,`${yCol}: ${_eFmt(p.y)}`,...(p.lbl?[`${lblCol}: ${p.lbl}`]:[])];}}}},
+      scales:{x:{title:{display:true,text:xCol,color:C.tick},grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v)}},
+              y:{title:{display:true,text:yCol,color:C.tick},grid:{color:C.grid},ticks:{color:C.tick,callback:v=>_eFmt(v)}}}}
+  });
+
+  // Estatísticas
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y);
+  document.getElementById('explScStats').innerHTML=[
+    {l:'Pontos',v:pts.length},{l:'Correlação r',v:r.toFixed(3)},{l:'Intensidade',v:rStr},
+    {l:'Mín '+xCol,v:_eFmt(Math.min(...xs))},{l:'Máx '+xCol,v:_eFmt(Math.max(...xs))},
+    {l:'Mín '+yCol,v:_eFmt(Math.min(...ys))},{l:'Máx '+yCol,v:_eFmt(Math.max(...ys))},
+  ].map(s=>`<div style="flex:1;min-width:90px;padding:6px;background:var(--s2);border-radius:6px;border:1px solid var(--bd)"><div style="font-size:9px;color:var(--mt);text-transform:uppercase">${s.l}</div><div style="font-size:13px;font-weight:600;font-family:var(--fm);color:var(--ac)">${s.v}</div></div>`).join('');
+
+  // Matriz de correlação
+  const nc=EXPL.headers.filter(c=>EXPL.colTypes[c]==='number').slice(0,6);
+  const corrToCol=v=>{const a=Math.abs(v);return a>0.7?(v>0?'rgba(45,212,191,.8)':'rgba(248,113,113,.8)'):a>0.4?(v>0?'rgba(45,212,191,.4)':'rgba(248,113,113,.4)'):'rgba(100,116,139,.15)';};
+  document.getElementById('explMatriz').innerHTML=`<table style="border-collapse:collapse;font-size:9px;font-family:var(--fm);width:100%">
+    <tr><th></th>${nc.map(c=>`<th style="padding:3px;color:var(--mt);writing-mode:vertical-lr;max-width:28px;overflow:hidden" title="${c}">${c.slice(0,10)}</th>`).join('')}</tr>
+    ${nc.map((a,ai)=>`<tr><th style="text-align:right;padding:3px 5px;color:var(--mt);white-space:nowrap;font-size:9px" title="${a}">${a.slice(0,10)}</th>
+      ${nc.map((b,bi)=>{const rv=_eCorr(d,h.indexOf(a),h.indexOf(b));return`<td style="padding:4px;text-align:center;background:${corrToCol(rv)};border-radius:3px;font-weight:${ai===bi?700:400};color:${Math.abs(rv)>0.5?'#0b0f1a':'var(--m2)'}">${rv.toFixed(2)}</td>`;}).join('')}
+    </tr>`).join('')}
+  </table>`;
+}
+
+// ════ TABELA ════
+function explRenderTabela(){
+  const h=EXPL.headers, d=EXPL.filtered;
+  const q=(document.getElementById('explTblQ').value||'').toLowerCase();
+  const pag=parseInt(document.getElementById('explTblPag').value)||50;
+
+  let rows=q?d.filter(r=>r.some(c=>String(c||'').toLowerCase().includes(q))):d;
+  if(EXPL.tblSortCol>=0){
+    rows=[...rows].sort((a,b)=>{
+      const av=a[EXPL.tblSortCol],bv=b[EXPL.tblSortCol];
+      const an=_eN(av),bn=_eN(bv);
+      const cmp=(!isNaN(an)&&!isNaN(bn))?an-bn:String(av||'').localeCompare(String(bv||''),'pt-BR');
+      return EXPL.tblSortDir==='asc'?cmp:-cmp;
+    });
+  }
+  const shown=pag?rows.slice(0,pag):rows;
+
+  const sortArrow=i=>EXPL.tblSortCol===i?(EXPL.tblSortDir==='asc'?'↑':'↓'):'';
+  document.getElementById('explTblHead').innerHTML=`<tr>${h.map((col,i)=>`<th onclick="explTblSort(${i})" style="cursor:pointer;white-space:nowrap;user-select:none">${col} <span style="color:var(--ac)">${sortArrow(i)}</span></th>`).join('')}</tr>`;
+
+  const isNum=i=>EXPL.colTypes[h[i]]==='number';
+  document.getElementById('explTblBody').innerHTML=shown.map(r=>`<tr>${r.map((v,i)=>{
+    const n=isNum(i)?_eN(v):null;
+    return`<td class="${isNum(i)?'right mono':''}" style="${isNum(i)&&!isNaN(n)?'color:var(--ac)':''}">${isNum(i)&&!isNaN(n)?_eFmt(n):String(v||'—').slice(0,50)}</td>`;
+  }).join('')}</tr>`).join('');
+
+  document.getElementById('explTblInfo').textContent=`${shown.length} de ${rows.length} (${d.length} filtrados · ${EXPL.rows.length} total) · ${h.length} colunas`;
+}
+
+function explTblSort(col){
+  if(EXPL.tblSortCol===col)EXPL.tblSortDir=EXPL.tblSortDir==='asc'?'desc':'asc';
+  else{EXPL.tblSortCol=col;EXPL.tblSortDir='desc';}
+  explRenderTabela();
+}
+
+// ════ EXPORTAR ════
+function explExportar(){
+  if(!EXPL.filtered.length)return;
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([EXPL.headers,...EXPL.filtered]);
+  XLSX.utils.book_append_sheet(wb,ws,'Dados');
+  XLSX.writeFile(wb,'Explorador_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  log('Explorador: '+EXPL.filtered.length+' registros exportados','ok');
+}
+function explExportarTabela(){explExportar();}
+
 // ═══ INIT ═══
 function init(){
   buildPills();buildSrcGrid();updateDrillBar();renderAll();
   setStatus(true,'Dados carregados');
-  document.getElementById('ftTot').textContent='Total: R$ 441,5 bi';
-  document.getElementById('ftICMS').textContent='ICMS: R$ 359,2 bi';
+  // footer atualizado por aplicarPeriodo()
   setInterval(()=>document.getElementById('ftHora').textContent=new Date().toLocaleString('pt-BR'),1000);
   // CSS helper mobile
   const style=document.createElement('style');style.textContent='@media(max-width:480px){.hide-sm{display:none}}';document.head.appendChild(style);
 }
 init();
+// Aplicar período inicial
+setTimeout(()=>aplicarPeriodo('jan-set-2025'),50);
 </script>
 </body>
 </html>
