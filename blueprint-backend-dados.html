@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Blueprint — Backend de Dados de Arrecadação · Painel CONFAZ v6</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0f1a;--sf:#111827;--s2:#161f30;--s3:#1a2640;--bd:#1e2d45;--bd2:#263650;
+  --ac:#2dd4bf;--a2:#3b82f6;--a3:#f59e0b;--a4:#a78bfa;--a5:#34d399;
+  --dn:#f87171;--ok:#4ade80;--wn:#fbbf24;--tx:#e2e8f0;--mt:#64748b;--m2:#94a3b8;
+  --ff:'Sora',sans-serif;--fm:'DM Mono',monospace;--r:10px;--r2:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:var(--ff);font-size:14px;line-height:1.7;padding:32px 20px 80px}
+.doc{max-width:980px;margin:0 auto}
+.tag{background:var(--ac);color:#0b0f1a;font-family:var(--fm);font-size:10px;font-weight:500;padding:3px 8px;border-radius:4px;letter-spacing:.05em}
+h1{font-size:26px;font-weight:700;margin:14px 0 6px;letter-spacing:-.02em}
+.sub{color:var(--m2);font-size:13px;margin-bottom:6px}
+.meta{font-family:var(--fm);font-size:11px;color:var(--mt);margin-bottom:28px}
+h2{font-size:17px;font-weight:600;margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:10px}
+h2 .n{font-family:var(--fm);font-size:11px;color:var(--ac);background:rgba(45,212,191,.1);border:1px solid rgba(45,212,191,.25);padding:2px 8px;border-radius:5px}
+h3{font-size:14px;font-weight:600;margin:20px 0 8px;color:var(--ac)}
+p{margin-bottom:12px;color:var(--m2)}
+strong{color:var(--tx)}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r2);padding:18px 20px;margin:14px 0}
+.hl{background:linear-gradient(135deg,rgba(167,139,250,.08),rgba(59,130,246,.08));border:1px solid rgba(167,139,250,.25)}
+.ok-box{background:rgba(74,222,128,.05);border:1px solid rgba(74,222,128,.25)}
+.warn-box{background:rgba(251,191,36,.05);border:1px solid rgba(251,191,36,.25)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:12px 0}
+th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd2);font-size:10.5px;font-weight:600;color:var(--mt);text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid rgba(30,45,69,.55);vertical-align:top;color:var(--m2)}
+td:first-child{color:var(--tx);font-weight:500}
+tr:last-child td{border-bottom:none}
+.badge{display:inline-block;font-size:10px;font-family:var(--fm);padding:2px 8px;border-radius:5px;font-weight:500;white-space:nowrap}
+.bg{background:rgba(74,222,128,.12);color:var(--ok)}
+.bb{background:rgba(59,130,246,.12);color:var(--a2)}
+.bt{background:rgba(45,212,191,.12);color:var(--ac)}
+.by{background:rgba(251,191,36,.12);color:var(--wn)}
+.br{background:rgba(248,113,113,.12);color:var(--dn)}
+.bp{background:rgba(167,139,250,.12);color:var(--a4)}
+code,.mono{font-family:var(--fm);font-size:12px;color:var(--ac)}
+pre{background:#0d1322;border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;overflow-x:auto;font-family:var(--fm);font-size:11.5px;line-height:1.75;color:var(--m2);margin:12px 0}
+pre .k{color:var(--a2)}pre .s{color:var(--a5)}pre .c{color:var(--mt)}
+ul.clean{list-style:none;margin:10px 0}
+ul.clean li{padding:5px 0 5px 22px;position:relative;color:var(--m2)}
+ul.clean li::before{content:'▸';position:absolute;left:4px;color:var(--ac)}
+.diagram-wrap{background:#0d1322;border:1px solid var(--bd);border-radius:var(--r2);padding:18px;margin:14px 0;overflow-x:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:10.5px;color:var(--mt);font-family:var(--fm);margin-top:10px}
+.legend span{display:flex;align-items:center;gap:5px}
+.dot{width:9px;height:9px;border-radius:3px;display:inline-block}
+.matrix{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+@media(max-width:700px){.matrix{grid-template-columns:1fr}}
+.quad{background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px}
+.quad h4{font-size:12px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.quad ul{list-style:none}
+.quad li{font-size:12px;color:var(--m2);padding:4px 0 4px 18px;position:relative}
+.quad li::before{content:'•';position:absolute;left:4px}
+.q1{border-top:3px solid var(--ok)}.q1 li::before{color:var(--ok)}
+.q2{border-top:3px solid var(--a2)}.q2 li::before{color:var(--a2)}
+.q3{border-top:3px solid var(--a3)}.q3 li::before{color:var(--a3)}
+.q4{border-top:3px solid var(--mt)}.q4 li::before{color:var(--mt)}
+.foot{margin-top:44px;padding-top:16px;border-top:1px solid var(--bd);font-family:var(--fm);font-size:10.5px;color:var(--mt)}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<span class="tag">BLUEPRINT TÉCNICO</span>
+<h1>Backend de Dados de Arrecadação — do boletim ao dado vivo</h1>
+<div class="sub">Arquitetura para alimentar o Painel CONFAZ v6 com dados oficiais, atualizados automaticamente, servindo Entes (SEFAZ/CONFAZ) e Bancos arrecadadores.</div>
+<div class="meta">v1.0 · Agosto/2026 · complementa o Painel CONFAZ v6 (index.html)</div>
+
+<!-- ══════════ 1 ══════════ -->
+<h2><span class="n">01</span>Decisão central: Siconfi como espinha dorsal, CONFAZ como enriquecimento</h2>
+<p>A premissa inicial era "raspar os XLSX do boletim CONFAZ". A avaliação das fontes muda o desenho: o <strong>Siconfi (Tesouro Nacional)</strong> expõe uma <strong>API REST aberta, sem chave</strong>, com os relatórios fiscais oficiais de todos os entes — incluindo a receita tributária de cada UF (ICMS, IPVA, ITCMD, taxas) declarada no RREO bimestral. Ou seja: <strong>o dado estadual oficial já existe em JSON</strong>. O scraping do CONFAZ deixa de ser caminho crítico e vira camada de enriquecimento (granularidade mensal e recorte por tributo do boletim).</p>
+
+<div class="card">
+<table>
+<thead><tr><th>Fonte</th><th>O que fornece</th><th>Formato / Acesso</th><th>Frequência</th><th>Papel na arquitetura</th></tr></thead>
+<tbody>
+<tr><td>STN · Siconfi API</td><td>RREO (receita tributária por UF e por tributo), RGF, DCA anual — todos os 27 estados e 5.570 municípios</td><td><span class="badge bg">JSON aberto</span> <code>apidatalake.tesouro.gov.br/ords/siconfi</code></td><td>Bimestral (RREO) · Anual (DCA)</td><td><strong>Fonte primária</strong> — dado oficial declarado</td></tr>
+<tr><td>CONFAZ · Boletim ICMS</td><td>Arrecadação mensal por UF e tributo (ICMS, IPVA, ITCMD, taxas)</td><td><span class="badge by">XLSX/PDF</span> página pública, sem API</td><td>Mensal (lag ~45d)</td><td><strong>Enriquecimento</strong> — granularidade mensal via scraper</td></tr>
+<tr><td>BCB · SGS</td><td>IPCA acum. 12m (13522), IPCA mensal (433), Selic, câmbio</td><td><span class="badge bg">JSON aberto</span> CORS ✓ <em>(já integrado no front)</em></td><td>Mensal</td><td>Deflator / indicadores</td></tr>
+<tr><td>IBGE · SIDRA + Localidades</td><td>População por UF, PIB estadual, IPCA</td><td><span class="badge bg">JSON aberto</span> CORS ✓</td><td>Anual</td><td>Per capita, % PIB, elasticidade</td></tr>
+<tr><td>SEFAZ estaduais</td><td>DAR/GNRE por banco, dívida ativa detalhada</td><td><span class="badge br">Variado / convênio</span></td><td>Diário</td><td>Fase 3 — mediante convênio</td></tr>
+<tr><td>FEBRABAN / RARE</td><td>Volume por banco arrecadador</td><td><span class="badge br">Restrito</span></td><td>Mensal</td><td>Fase 3 — upload privado (já suportado no painel)</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="card warn-box"><strong>⚠ Risco nº 1 do projeto</strong> — o layout dos XLSX do CONFAZ muda sem aviso (colunas, abas, mesclagens). Mitigação tripla: parser tolerante a posição (busca por rótulo, não por índice), teste de contrato a cada execução (schema esperado × recebido) e <strong>fallback automático para o Siconfi</strong> quando o boletim falhar. O pipeline nunca publica dado que não passou na validação.</div>
+
+<!-- ══════════ 2 ══════════ -->
+<h2><span class="n">02</span>Arquitetura em duas fases — começar sem servidor, crescer sem retrabalho</h2>
+<p>Princípio: <strong>dados públicos e agregados não precisam de backend online 24/7</strong>. Um pipeline agendado que publica JSON versionado em CDN entrega 90% do valor com custo ~zero e superfície de ataque mínima. A Fase 2 (API dinâmica + banco) só entra quando houver requisito real: consultas ad-hoc, multi-tenant, ou ingestão contínua dos bancos.</p>
+
+<div class="diagram-wrap">
+<svg viewBox="0 0 940 470" xmlns="http://www.w3.org/2000/svg" style="min-width:820px;width:100%">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#64748b"/></marker>
+    <marker id="art" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+  </defs>
+  <style>
+    .bx{rx:10;stroke-width:1.2}
+    .t1{font:600 12px 'Sora',sans-serif;fill:#e2e8f0}
+    .t2{font:10px 'DM Mono',monospace;fill:#94a3b8}
+    .t3{font:9px 'DM Mono',monospace;fill:#64748b}
+    .grp{font:600 10px 'DM Mono',monospace;fill:#64748b;letter-spacing:.08em}
+    .ln{stroke:#64748b;stroke-width:1.3;fill:none;marker-end:url(#ar)}
+    .lnt{stroke:#2dd4bf;stroke-width:1.5;fill:none;marker-end:url(#art)}
+  </style>
+
+  <!-- FONTES -->
+  <text x="20" y="24" class="grp">FONTES PÚBLICAS</text>
+  <rect x="20" y="34" width="180" height="52" class="bx" fill="#161f30" stroke="#4ade80"/>
+  <text x="32" y="56" class="t1">Siconfi API (STN)</text><text x="32" y="72" class="t2">RREO/DCA · JSON oficial</text>
+  <rect x="20" y="96" width="180" height="52" class="bx" fill="#161f30" stroke="#fbbf24"/>
+  <text x="32" y="118" class="t1">Boletim CONFAZ</text><text x="32" y="134" class="t2">XLSX mensal · scraper</text>
+  <rect x="20" y="158" width="180" height="52" class="bx" fill="#161f30" stroke="#3b82f6"/>
+  <text x="32" y="180" class="t1">BCB · SGS / IBGE</text><text x="32" y="196" class="t2">IPCA · população · PIB</text>
+
+  <!-- PIPELINE -->
+  <text x="270" y="24" class="grp">PIPELINE AGENDADO (cron diário)</text>
+  <rect x="270" y="34" width="200" height="176" class="bx" fill="#111827" stroke="#263650"/>
+  <rect x="284" y="48" width="172" height="42" class="bx" fill="#1a2640" stroke="#2dd4bf"/>
+  <text x="296" y="66" class="t1">1 · Coletores</text><text x="296" y="80" class="t2">Python · httpx · retry</text>
+  <rect x="284" y="98" width="172" height="42" class="bx" fill="#1a2640" stroke="#2dd4bf"/>
+  <text x="296" y="116" class="t1">2 · ETL + Validação</text><text x="296" y="130" class="t2">pandera · teste de contrato</text>
+  <rect x="284" y="148" width="172" height="42" class="bx" fill="#1a2640" stroke="#2dd4bf"/>
+  <text x="296" y="166" class="t1">3 · Publicador</text><text x="296" y="180" class="t2">JSON versionado + checksum</text>
+  <text x="284" y="200" class="t3">GitHub Actions · custo R$ 0</text>
+
+  <!-- DATA API ESTÁTICA -->
+  <text x="540" y="24" class="grp">FASE 1 — DATA API ESTÁTICA</text>
+  <rect x="540" y="34" width="190" height="120" class="bx" fill="#161f30" stroke="#2dd4bf" stroke-width="1.6"/>
+  <text x="554" y="58" class="t1">CDN (Pages / S3)</text>
+  <text x="554" y="78" class="t2">/v1/nacional.json</text>
+  <text x="554" y="94" class="t2">/v1/uf/SP.json</text>
+  <text x="554" y="110" class="t2">/v1/periodos.json</text>
+  <text x="554" y="126" class="t2">/v1/manifest.json</text>
+  <text x="554" y="146" class="t3">imutável · CORS * · grátis</text>
+
+  <!-- DASHBOARD -->
+  <rect x="790" y="34" width="130" height="120" class="bx" fill="#0d1322" stroke="#a78bfa" stroke-width="1.6"/>
+  <text x="804" y="58" class="t1">Painel v6</text>
+  <text x="804" y="76" class="t2">browser</text>
+  <text x="804" y="94" class="t3">fetch + fallback</text>
+  <text x="804" y="110" class="t3">embarcado</text>
+  <text x="804" y="128" class="t3">(já implementado)</text>
+
+  <!-- FASE 2 -->
+  <text x="270" y="268" class="grp">FASE 2 — QUANDO HOUVER REQUISITO REAL</text>
+  <rect x="270" y="280" width="200" height="64" class="bx" fill="#161f30" stroke="#3b82f6" stroke-dasharray="5 4"/>
+  <text x="284" y="304" class="t1">PostgreSQL</text><text x="284" y="322" class="t2">Neon/Supabase · fato_arrecadacao</text>
+  <rect x="540" y="280" width="190" height="64" class="bx" fill="#161f30" stroke="#3b82f6" stroke-dasharray="5 4"/>
+  <text x="554" y="304" class="t1">API FastAPI</text><text x="554" y="322" class="t2">filtros ad-hoc · rate-limit</text>
+  <rect x="790" y="280" width="130" height="64" class="bx" fill="#161f30" stroke="#f59e0b" stroke-dasharray="5 4"/>
+  <text x="804" y="304" class="t1">Bancos</text><text x="804" y="322" class="t2">ingestão · OAuth2</text>
+
+  <!-- OBSERVABILIDADE -->
+  <rect x="20" y="380" width="900" height="60" class="bx" fill="#0d1322" stroke="#1e2d45"/>
+  <text x="36" y="404" class="t1">Observabilidade transversal</text>
+  <text x="36" y="424" class="t2">alerta de pipeline quebrado (dead-man switch) · alerta de boletim atrasado · log de proveniência por dataset · diff automático entre versões publicadas</text>
+
+  <!-- FLECHAS -->
+  <path class="ln" d="M200 60 C 235 60 235 69 270 69"/>
+  <path class="ln" d="M200 122 C 235 122 235 119 270 119"/>
+  <path class="ln" d="M200 184 C 235 184 235 169 270 169"/>
+  <path class="lnt" d="M470 122 C 505 122 505 94 540 94"/>
+  <path class="lnt" d="M730 94 L 790 94"/>
+  <path class="ln" d="M470 312 L 540 312" stroke-dasharray="5 4"/>
+  <path class="ln" d="M730 312 L 790 312" stroke-dasharray="5 4"/>
+  <path class="ln" d="M370 210 L 370 280" stroke-dasharray="5 4"/>
+</svg>
+<div class="legend">
+  <span><span class="dot" style="background:#4ade80"></span>fonte oficial JSON</span>
+  <span><span class="dot" style="background:#fbbf24"></span>scraping tolerante</span>
+  <span><span class="dot" style="background:#2dd4bf"></span>caminho crítico Fase 1</span>
+  <span><span class="dot" style="background:#3b82f6;opacity:.7"></span>Fase 2 (tracejado)</span>
+</div>
+</div>
+
+<h3>Por que "data API estática" primeiro</h3>
+<ul class="clean">
+<li><strong>Custo e operação:</strong> GitHub Actions (cron) + Pages/S3 = R$ 0/mês, sem servidor para manter, sem plantão. O dado muda no máximo 1×/dia — não há justificativa para computação online.</li>
+<li><strong>Segurança:</strong> superfície de ataque praticamente nula — arquivos imutáveis atrás de CDN, sem banco exposto, sem credencial no front. Checksum SHA-256 publicado no <code>manifest.json</code> garante integridade.</li>
+<li><strong>Escalabilidade:</strong> CDN aguenta qualquer pico (posse, divulgação de boletim) sem degradar. O mesmo JSON serve o painel, planilhas de analistas e terceiros.</li>
+<li><strong>Sem retrabalho:</strong> o contrato de URLs (<code>/v1/…</code>) é o mesmo da Fase 2 — quando a FastAPI entrar, o front não muda uma linha; só o DNS aponta para a API.</li>
+</ul>
+
+<!-- ══════════ 3 ══════════ -->
+<h2><span class="n">03</span>Modelo de dados — um fato, várias fontes, proveniência sempre</h2>
+<pre><span class="c">-- Núcleo dimensional (Fase 2 em SQL; Fase 1 é o mesmo shape em JSON)</span>
+<span class="k">fato_arrecadacao</span>(
+  uf            <span class="s">CHAR(2)</span>,      <span class="c">-- FK dim_uf (27 + 'BR')</span>
+  competencia   <span class="s">DATE</span>,         <span class="c">-- 1º dia do mês</span>
+  tributo       <span class="s">TEXT</span>,         <span class="c">-- icms|ipva|itcmd|taxas|divida|fecp|multas|outras|cbs_teste|ibs_teste</span>
+  valor_nominal <span class="s">NUMERIC(16,2)</span>,
+  fonte         <span class="s">TEXT</span>,         <span class="c">-- 'siconfi:rreo' | 'confaz:boletim' | 'sefaz:convenio'</span>
+  coletado_em   <span class="s">TIMESTAMPTZ</span>,
+  <span class="k">PRIMARY KEY</span>(uf, competencia, tributo, fonte)
+)
+<span class="k">dim_indices</span>(competencia, ipca_12m, ipca_mes, populacao_uf, pib_uf)   <span class="c">-- BCB + IBGE</span>
+<span class="k">fato_bancos</span>(banco, uf, tributo, competencia, valor, tenant_id)       <span class="c">-- Fase 3, dado privado</span></pre>
+<p>Duas regras inegociáveis: <strong>(1)</strong> nunca sobrescrever — fontes divergentes coexistem com <code>fonte</code> distinta e o consumidor escolhe a precedência (boletim CONFAZ &gt; Siconfi para mensal; Siconfi &gt; boletim para consolidado anual); <strong>(2)</strong> todo número publicado carrega proveniência e timestamp de coleta — requisito de auditabilidade para uso institucional. Já preparei o schema para os campos <code>cbs_teste</code>/<code>ibs_teste</code>: a partir dos documentos fiscais de 2026 esses valores começam a existir e o painel da Reforma passa a mostrar dado real, não simulação.</p>
+
+<!-- ══════════ 4 ══════════ -->
+<h2><span class="n">04</span>Contrato da Data API (v1)</h2>
+<div class="card">
+<table>
+<thead><tr><th>Endpoint</th><th>Conteúdo</th><th>Consumidor no painel</th></tr></thead>
+<tbody>
+<tr><td><code>/v1/manifest.json</code></td><td>Versão, data de geração, checksums, último período disponível por fonte</td><td><code>buscarAPI()</code> — decide se há dado novo antes de baixar o resto</td></tr>
+<tr><td><code>/v1/periodos.json</code></td><td>Períodos disponíveis (ano/mês por fonte)</td><td><code>buildPeriodOptions()</code> — os selects dinâmicos passam a refletir o backend</td></tr>
+<tr><td><code>/v1/nacional.json</code></td><td>Série mensal nacional por tributo (equivale ao <code>ICMS_M</code> + demais)</td><td>Abas Visão Geral, Histórico, Mensal</td></tr>
+<tr><td><code>/v1/uf/{UF}.json</code></td><td>Série mensal da UF por tributo + índices per capita</td><td>Drill-down por estado</td></tr>
+<tr><td><code>/v1/indices.json</code></td><td>IPCA, população, PIB estadual</td><td>Variação real, per capita, elasticidade</td></tr>
+</tbody>
+</table>
+</div>
+<p>O padrão de integração do front já está pronto: o <code>buscarAPI()</code> atual implementa exatamente a cadeia <em>fonte remota → fallback → base embarcada</em>, e os períodos são derivados dos dados. Trocar a fonte de IPCA-only para o <code>manifest.json</code> é uma evolução incremental, não uma reescrita.</p>
+
+<!-- ══════════ 5 ══════════ -->
+<h2><span class="n">05</span>Segurança, conformidade e operação</h2>
+<ul class="clean">
+<li><strong>Fase 1 (dados públicos):</strong> leitura anônima, TLS, arquivos imutáveis, checksum publicado. Nada de LGPD — são agregados públicos por ente, sem dado pessoal.</li>
+<li><strong>Fase 2 (API):</strong> rate-limit por IP, versionamento de contrato (<code>/v1</code> congelado), somente leitura pública; escrita inexistente.</li>
+<li><strong>Fase 3 (dados de bancos):</strong> aqui muda o jogo — dado de arrecadação por instituição é <strong>sensível comercialmente</strong>. Multi-tenant com isolamento por <code>tenant_id</code>, OAuth2 client-credentials para ingestão, criptografia em repouso, e cada banco enxerga só o próprio detalhe (benchmark agregado/anonimizado para comparação de market share).</li>
+<li><strong>Operação:</strong> o pior estado de um pipeline não é "quebrado", é "quebrado em silêncio". Dead-man switch (alerta se o cron não rodar), alerta de staleness (boletim esperado e não publicado após X dias) e diff automático entre versões — variação absurda entre coletas (&gt;20% num mês) bloqueia publicação para revisão humana.</li>
+</ul>
+
+<!-- ══════════ 6 ══════════ -->
+<h2><span class="n">06</span>Roadmap de implantação</h2>
+<div class="card">
+<table>
+<thead><tr><th>Fase</th><th>Entrega</th><th>Esforço est.</th><th>Custo mensal</th></tr></thead>
+<tbody>
+<tr><td>1a</td><td>Coletor Siconfi + BCB/IBGE → JSON publicado + painel consumindo <code>manifest/periodos</code></td><td>~1 semana</td><td>R$ 0</td></tr>
+<tr><td>1b</td><td>Scraper CONFAZ com validação de contrato + precedência de fontes</td><td>~1 semana</td><td>R$ 0</td></tr>
+<tr><td>2</td><td>PostgreSQL + FastAPI (consultas ad-hoc, comparações arbitrárias)</td><td>2–3 semanas</td><td>~R$ 0–150 (free tier → Neon/Supabase pago)</td></tr>
+<tr><td>3</td><td>Módulo bancos: ingestão autenticada, conciliação, benchmark anonimizado</td><td>3–4 semanas</td><td>depende de SLA/volumetria</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ══════════ 7 ══════════ -->
+<h2><span class="n">07</span>O que mais agregaria — backlog avaliado (impacto × esforço)</h2>
+
+<div class="matrix">
+<div class="quad q1">
+<h4><span class="badge bg">FAZER JÁ</span> alto impacto · baixo esforço</h4>
+<ul>
+<li><strong>Per capita e % do PIB por UF</strong> (IBGE): compara SP com AP de forma justa — hoje o ranking absoluto esconde eficiência relativa.</li>
+<li><strong>Link compartilhável</strong>: estado do painel (UF, período, tributos) nos parâmetros da URL — secretário manda o recorte exato pelo WhatsApp.</li>
+<li><strong>Medidor da média 2024–2028</strong>: barra de progresso por UF mostrando a média ICMS parcial que definirá a cota IBS — transforma o conceito educativo em instrumento de gestão.</li>
+<li><strong>Alertas de anomalia</strong>: queda além do desvio sazonal esperado (z-score sobre a sazonalidade já calculada) vira alerta automático na Visão Geral.</li>
+</ul>
+</div>
+<div class="quad q2">
+<h4><span class="badge bb">PLANEJAR</span> alto impacto · médio esforço</h4>
+<ul>
+<li><strong>ISS municipal via Siconfi</strong>: completa a base do IBS (estados + municípios) — o painel vira a única visão integrada da futura arrecadação IBS.</li>
+<li><strong>Projeção de arrecadação</strong> (SARIMA/Prophet no pipeline, intervalo de confiança no gráfico): antecipa frustração de receita — valioso para LDO/LOA.</li>
+<li><strong>Relatório executivo PDF automático</strong>: boletim mensal gerado do próprio painel para gabinete/diretoria.</li>
+<li><strong>Dados reais CBS/IBS-teste 2026</strong>: quando os destaques de 0,9%+0,1% aparecerem nas fontes, a aba Reforma troca simulação por medição — ninguém mais terá isso.</li>
+</ul>
+</div>
+<div class="quad q3">
+<h4><span class="badge by">PARA BANCOS</span> diferencial comercial</h4>
+<ul>
+<li><strong>Conciliação de repasse</strong>: cruza extrato de arrecadação do banco × guias liquidadas, aponta divergência por UF/tributo/dia — dor real de backoffice.</li>
+<li><strong>Benchmark de market share anonimizado</strong>: cada banco vê sua posição vs. agregado do mercado por UF e tributo.</li>
+<li><strong>Simulador de receita de float/tarifa</strong> por convênio de arrecadação.</li>
+<li><strong>Radar split payment</strong>: cronograma de adequação técnica (2027 → pleno em 2029) com checklist regulatório por instituição.</li>
+</ul>
+</div>
+<div class="quad q4">
+<h4><span class="badge bp">HORIZONTE</span> avaliar depois</h4>
+<ul>
+<li><strong>Multi-tenant SEFAZ</strong>: visão privada por secretaria com metas e dívida ativa detalhada (exige convênio e auth).</li>
+<li><strong>PWA offline</strong>: painel instalável com último snapshot em cache.</li>
+<li><strong>Modo apresentação/TV</strong> para salas de situação.</li>
+<li><strong>API pública própria</strong> documentada (OpenAPI) — o painel vira plataforma; terceiros constroem em cima.</li>
+</ul>
+</div>
+</div>
+
+<p><strong>Recomendação de sequência:</strong> 1a → per capita + link compartilhável + medidor 2024–2028 (uma sprint, tudo Fase 1, custo zero) → 1b → alertas de anomalia → então decidir Fase 2 com base no uso real. O módulo de bancos (Fase 3) só depois de haver ao menos uma instituição parceira definindo requisitos de conciliação — construir antes disso seria especular formato de dado privado.</p>
+
+<div class="foot">Blueprint v1.0 · Painel CONFAZ v6 · Fontes citadas: Siconfi/STN, CONFAZ, BCB/SGS, IBGE/SIDRA · Valores de esforço são estimativas de referência para 1 dev sênior.</div>
+
+</div>
+</body>
+</html>
